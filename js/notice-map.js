@@ -76,8 +76,12 @@
         var mine = g.list.filter(function (d) { return d.p === p; });
         for (var dy = -120; dy <= 120; dy += 8) for (var dx = -160; dx <= 160; dx += 10) {
           var x = cx + dx, y = cy + dy, box = [x - w / 2 - 3, y - 16, x + w / 2 + 3, y + 16];
-          if ([[x, y], [box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]]].every(function (q) { return mine.some(function (d) { return inside(q, d); }); }))
-            list.push({ x: x, y: y, box: box, far: (dx * dx + dy * dy) * 0.08 });
+          // the middle must be in the province; a corner over a neighbour costs a little, so a small province
+          // (อำนาจเจริญ) can still move its badge off its own 🏆 (user, 2 ธ.ค. 69: "อำนาจเจริญถ้วยโดนบัง")
+          var inP = function (q) { return mine.some(function (d) { return inside(q, d); }); };
+          if (!inP([x, y])) continue;
+          var outC = [[box[0], box[1]], [box[2], box[1]], [box[0], box[3]], [box[2], box[3]]].filter(function (q) { return !inP(q); }).length;
+          list.push({ x: x, y: y, box: box, far: (dx * dx + dy * dy) * 0.08 + outC * 400 });
         }
       });
     }
