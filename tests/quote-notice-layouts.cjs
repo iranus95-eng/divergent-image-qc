@@ -9,7 +9,7 @@ const a=src.indexOf('// --------------------------------------------------------
 const b=src.indexOf('// Header text only gives');
 assert.ok(a>0&&b>a,'table detection section not found');
 const ctx={};
-vm.runInNewContext(`function num(s){var n=Number(String(s==null?'':s).replace(/,/g,'').trim());return isFinite(n)?n:0}
+vm.runInNewContext(`var VAT=0.07;function num(s){var n=Number(String(s==null?'':s).replace(/,/g,'').trim());return isFinite(n)?n:0}
 ${src.slice(a,b)}
 this.read=function(raw){
   var items=mergeRuns(raw.map(function(i){return {str:thaiText(i.str).trim(),x:i.x,y:i.y,w:i.w,h:i.h,thai:/[\\u0E50-\\u0E59]/.test(i.str)}}));
@@ -17,7 +17,7 @@ this.read=function(raw){
   return detectTables(items,0);
 };
 this.officeSite=officeSite;
-this.grid=gridTables;
+this.grid=gridTables;this.scanPriced=scanPriced;this.scanGlyphs=scanGlyphs;
 this.digits=function(raw){
   return thaiDigitRuns(mergeRuns(raw.map(function(i){return {str:thaiText(i.str).trim(),x:i.x,y:i.y,w:i.w,h:i.h,thai:/[\\u0E50-\\u0E59]/.test(i.str)}})));
 };`,ctx);
@@ -114,6 +114,19 @@ for(const [f,site] of [['quote-notice-putthaisong.json','พุทไธสง']
   const vat=raw.find(i=>i.str==='VAT ๗%'), v=d.find(x=>x.text==='7%');
   assert.ok(Math.abs(v.x+v.w-(vat.x+vat.w))<0.01&&v.x>vat.x+10,'only the number part of "VAT ๗%" is covered');
 }
+// a 1-bit picture (pdftoppm -r 216 -mono = the app's 3 pixels per point) and a reader of its page boxes
+function pbm(name){
+  const buf=require('node:zlib').gunzipSync(fs.readFileSync(path.join(__dirname,'fixtures',name)));
+  const m=buf.toString('latin1',0,40).match(/^P4\s+(\d+)\s+(\d+)\s/), W=+m[1], H=+m[2], rb=Math.ceil(W/8);
+  const ink=new Uint8Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)ink[y*W+x]=(buf[m[0].length+y*rb+(x>>3)]>>(7-(x&7)))&1;
+  return {ink,W,H};
+}
+function readCell(ink,W,H){
+  return b=>{const x0=Math.round(b[0]*3),y0=Math.round(b[1]*3),w=Math.round(b[2]*3)-x0,h=Math.round(b[3]*3)-y0,c=new Uint8Array(w*h);let any=0;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){c[y*w+x]=ink[(y0+y)*W+x0+x];any|=c[y*w+x];}
+    return any?ctx.scanGlyphs(c,w,h):null;};
+}
 // กฟจ.บุรีรัมย์ (Attach_TOR_3.pdf): a scanned picture, turned ≈0.9°, no text at all; the table is read from its lines
 {
   const zlib=require('node:zlib');
@@ -130,7 +143,19 @@ for(const [f,site] of [['quote-notice-putthaisong.json','พุทไธสง']
   const t=r[0].table;
   assert.deepEqual([...t.sums.map(s=>s.key)],['amount','vat','total']);
   t.sums.forEach((s,i)=>{assert.ok(s.cell[0]>430&&s.cell[1]<569,'sum in the last column');assert.ok(s.y>405+i*18&&s.y<422+i*18,'sum row '+i);});
+  // its price cells are empty: an offer form to fill, not a ราคากลาง table
+  assert.equal(ctx.scanPriced(r,readCell(ink,W,H)),null);
   // a blank page or text-only scan has no table
   assert.equal(ctx.grid(new Uint8Array(W*H),W,H,3,0).length,0);
 }
-console.log('PASS: quote notice layouts (scanned form read from table lines, Thai digits → Arabic, misplaced tone marks in รวมทั้งสิ้น, tall header, wrapped รวม(ไม่รวมภาษี) heading, offered column without headings, per-month blank quantity, site name)');
+// กฟส.เดชอุดม (pB1.pdf): a scanned บก.06, turned ≈0.7°, header ruled like the items, Thai digits; the table already carries
+// the ราคากลาง ๑๑๒,๒๑๔ × ๗ = ๗๘๕,๔๙๘.๐๐ + ๕๔,๙๘๔.๘๖ = ๘๔๐,๔๘๒.๘๖ → read from the glyph shapes, checked by the product
+{
+  const {ink,W,H}=pbm('quote-notice-dechudom-bk06-scan.pbm.gz');
+  const r=ctx.grid(ink,W,H,3,0);
+  assert.equal(r.length,1,'the item row under a header with the same column lines');
+  assert.deepEqual([...r[0].table.sums.map(s=>s.key)],['amount','vat','total']);
+  const p=ctx.scanPriced(r,readCell(ink,W,H));
+  assert.deepEqual({...p},{priced:true,qty:112214,mid:7,amount:785498,total:840482.86,totalRead:true});
+}
+console.log('PASS: quote notice layouts (scanned form read from table lines, scanned บก.06 with Thai digits read from their shapes, Thai digits → Arabic, misplaced tone marks in รวมทั้งสิ้น, tall header, wrapped รวม(ไม่รวมภาษี) heading, offered column without headings, per-month blank quantity, site name)');

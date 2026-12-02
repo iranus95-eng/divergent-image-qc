@@ -190,6 +190,12 @@
   }
   async function readPrintedQty() {
     var rows = st.rows.filter(function (r) { return r.qtyPrinted && !(r.qty > 0); });
+    // Thai digits (๑๖๘,๐๐๐) are read from their shapes; Tesseract (Latin digits) only gets the rest
+    rows = rows.filter(function (r) {
+      var q = r.box && st.pages[r.page] ? scanValues(cellGlyphs(st.pages[r.page].bg, r.box.qty))[0] : 0;
+      if (q >= 100 && q === Math.round(q)) { r.qty = q; r.qtyOcr = true; return false; }
+      return true;
+    });
     if (!rows.length) return;
     var worker = null;
     try {
@@ -443,6 +449,161 @@
     }
     return Math.abs(bestT) < 0.0004 ? 0 : bestT;
   }
+  // Thai digits ๐–๙ printed in a scanned cell, read without OCR (Tesseract mixes up ๔/๕/๘): every blob of ink is one glyph
+  // (thin strokes broken by the scan are joined, touching digits cut apart), scaled to a 10×14 grid and matched to the
+  // nearest template. Templates: TH Sarabun New (e-GP PDFs), the กฟส.เดชอุดม บก.06 scan, Sarabun; value 0–9 per cell
+  var THAI_DIGITS = (function (src) {
+    var out = {};
+    src.forEach(function (line, d) {
+      out[String.fromCharCode(0x0E50 + d)] = line.split(' ').map(function (t) {
+        var p = t.split(':'), g = new Float32Array(p[1].length);
+        for (var i = 0; i < g.length; i++) g[i] = Number(p[1][i]) / 9;
+        return { r: Number(p[0]), g: g };
+      });
+    });
+    return out;
+  })([
+    '1.28:00899992000899198920091000098099100009919100000091910000009991000000889100000099910000009881000000918810000190892100199008991198000089898100 1.22:04799975000799759950497404279279200005949700000277950000009595000000959400000097970000029799200005925950002992297544997005999957200079997200 1.24:02999996000999999960699600999099400008969900000299980000009994000000999900000099980000009999200005976982006992099999999000999998000006974000',
+    '1.19:08999998001921112980890000099092019211909009990090909919909990990990999199199099900999909991099990999900190090892298009008888001900010100890 1.18:03999996000999969930399300696069309309906906993399933969309399093990999639399096990999909639306960963933690393099999039003966309600003300360 1.23:01999996000999999940799700999199100007959806981598980979709994090780999409078089990999909999039980999970593098599998049805998309910003003980',
+    '0.83:90000000009800000000760000000098000000009806877870771919889188890690979899971089777168006898799700897911100097092000029116999999710011171100 0.87:95000000009900000000780000000058000000007905874840793839689579895893897989997079588888005859599800595945500068078200079206899999550055275500 0.97:99000000009900000000890000000089007607608908999993891977979889797580998979882099898929009989298900998946820099199410299605998999900048999700',
+    '1.28:19993299908927999791980089708791008910889000290087910029008680002800869121290086989229008791892900869089290087928829008679912900870781270086 1.29:07999299942999989998993299909999006950999900794089980049408993004920799990594099999849408999695940899609492079998959408969984940890570450055',
+    '1.06:00000000190000000077000000009700101089701999999900791000000098101000009109991000900709000090091910009109981000981799901079100999700999997997 0.97:00000000880000000077000000179600122468700699999940197402000098236200009728990000934859100091497900009628990100882589963049988999910487652363 0.99:00000000890000000099000000059700033369910699999950699999820099357500009808991000950919500095098920009808990000993099983049999999940499954591',
+    '1.05:00079970190008187078000978819600019989700899999900692000000098011000009109890000900809000090191910009109980000980699801069111999700898987986 0.94:00028930890005898089000888829800059986920389898900299502000098525200009809990000952929200083588900009909992200683359953059969999950089330353 0.99:00016600890006996098000937869600099899920599999930699766500099246400009808991000950929600095098930009808990000993099973049999999930499943490',
+    '0.96:97000000008800000000880000000019010101002999999990097101079008000001910000000099011100008819897000991908800187097960079008991179800189898810 0.90:98000000008400000000990000000009004440008959999900499804898409900004950000000099049500004909990000980999940095099994499004998999400004488000 0.95:98000000009900000000990000000089407770001979999920099999999309700006980000000099039910009909898000990906900299098980399604999999600039999300',
+    '1.00:00000000190000000018000000001900000000181999899719881891171880089019189009901989900880198899900019999788001887971901999088870189700990018700 1.00:00000000690000000086000000009600000000823995699593867897768395098089939308805882935780689398933078839966028992958500888069960399200760022000 1.05:00000000990000000099000000009901301310992995999099999999949995097395979609809799900980989999753097959992059692949406999098930899203970047200',
+    '0.92:00000000960000000096000000039600030009900999999960990000000099000000009000003960900000999090090093969099009696999999999999003999903930099960 0.87:10000000881000000174000100049700341326832688788872589544521189111111109711012891950100799494574288989689736988999899599779806999822910048940 0.91:00000000990000000099000000039900022229940799999990599999990099000000009900000660970000899696074093599969909669999997599989906999942860059950',
+    '0.96:00000000790000000018000000001900000000180999989998190069068087000900009700097000900001800090898098008087900800999092098009909000900199800087 0.94:00000000860000000055000000009800220020860599989898088399889389508923508900086000980003900095688585009999928920298383089006999203980036200082 0.97:00000000890000000059000000005900331031590899979899799999999799001962309800099000950008910096696097009799939900999086197049959206920499600070'
+  ]);
+  var GW = 10, GH = 14;
+  function inkBlobs(ink, W, H) {
+    var seen = new Uint8Array(W * H), out = [], stack = [];
+    for (var s = 0; s < W * H; s++) {
+      if (!ink[s] || seen[s]) continue;
+      var b = { x0: W, y0: H, x1: -1, y1: -1, px: [] };
+      seen[s] = 1; stack.push(s);
+      while (stack.length) {
+        var p = stack.pop(), x = p % W, y = (p - x) / W;
+        b.px.push(p);
+        if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+          var xx = x + dx, yy = y + dy, q = yy * W + xx;
+          if (xx >= 0 && yy >= 0 && xx < W && yy < H && ink[q] && !seen[q]) { seen[q] = 1; stack.push(q); }
+        }
+      }
+      out.push(b);
+    }
+    return out;
+  }
+  function blobShape(b, W) {
+    var w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1, g = new Float32Array(GW * GH), n = new Float32Array(GW * GH);
+    b.px.forEach(function (p) {
+      var x = p % W, y = (p - x) / W, gx = Math.min(GW - 1, Math.floor((x - b.x0) * GW / w)), gy = Math.min(GH - 1, Math.floor((y - b.y0) * GH / h));
+      g[gy * GW + gx]++;
+    });
+    var cw = w / GW, ch = h / GH, area = Math.max(1, cw * ch);
+    for (var i = 0; i < g.length; i++) g[i] = Math.min(1, g[i] / area * 2.5);
+    return { g: g, r: w / h };
+  }
+  // ink → [{ch:'๑'|'sep', x, alt:[[digit,dist],…]}]; null when the cell holds no number
+  function scanGlyphs(ink, W, H) {
+    var bl = inkBlobs(ink, W, H).filter(function (b) { return b.px.length >= 3; });
+    if (!bl.length) return null;
+    bl.sort(function (a, b) { return a.x0 - b.x0; });
+    var hs = bl.map(function (b) { return b.y1 - b.y0 + 1; }), top = Math.max.apply(null, hs);
+    var tall = hs.filter(function (h) { return h > top * 0.55; }).sort(function (a, b) { return a - b; }), dh = tall[tall.length >> 1];
+    if (dh < 12) return null;
+    var ws = bl.filter(function (b) { var h = b.y1 - b.y0 + 1, w = b.x1 - b.x0 + 1; return h > dh * 0.8 && w < dh * 1.3; })
+      .map(function (b) { return b.x1 - b.x0 + 1; }).sort(function (a, b) { return a - b; });
+    var dw = ws.length ? ws[ws.length >> 1] : dh;
+    var isSep = function (b) { return b.y1 - b.y0 + 1 <= dh * 0.55 && b.x1 - b.x0 + 1 <= dh * 0.4; };
+    var join = function (o, b) { o.px = o.px.concat(b.px); o.x0 = Math.min(o.x0, b.x0); o.x1 = Math.max(o.x1, b.x1); o.y0 = Math.min(o.y0, b.y0); o.y1 = Math.max(o.y1, b.y1); };
+    // a glyph broken by the scan (thin strokes): pieces that overlap or nearly touch and together are no wider than one digit
+    var m = [];
+    bl.forEach(function (b) {
+      var o = m[m.length - 1];
+      if (o && b.x0 - o.x1 <= 3 && Math.max(o.x1, b.x1) - Math.min(o.x0, b.x0) + 1 <= dw * 1.2 &&
+        (Math.min(o.x1, b.x1) >= Math.max(o.x0, b.x0) || (!isSep(b) && !isSep(o) && (o.y1 - o.y0 + 1 < dh * 0.85 || b.y1 - b.y0 + 1 < dh * 0.85)))) join(o, b);
+      else m.push({ px: b.px.slice(), x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 });
+    });
+    // digits printed touching each other: cut a blob of k digit widths at its thinnest columns
+    m = [].concat.apply([], m.map(function (b) {
+      var w = b.x1 - b.x0 + 1, k = Math.round(w / dw);
+      if (w < dw * 1.6 || k < 2 || k > 6) return [b];
+      var col = new Array(w).fill(0); b.px.forEach(function (p) { col[p % W - b.x0]++; });
+      var cuts = [];
+      for (var c = 1; c < k; c++) {
+        var at = Math.round(w * c / k), r = Math.round(w / k * 0.3), bx = at;
+        for (var x = at - r; x <= at + r; x++) if (x > 0 && x < w && col[x] < col[bx]) bx = x;
+        cuts.push(b.x0 + bx);
+      }
+      var parts = cuts.concat([b.x1 + 1]).map(function () { return { px: [], x0: W, x1: -1, y0: H, y1: -1 }; });
+      b.px.forEach(function (p) {
+        var x = p % W, y = (p - x) / W, i = 0; while (i < cuts.length && x >= cuts[i]) i++;
+        var q = parts[i]; q.px.push(p); if (x < q.x0) q.x0 = x; if (x > q.x1) q.x1 = x; if (y < q.y0) q.y0 = y; if (y > q.y1) q.y1 = y;
+      });
+      return parts.filter(function (q) { return q.px.length; });
+    }));
+    var base = m.filter(function (b) { return b.y1 - b.y0 + 1 > dh * 0.55; }).map(function (b) { return b.y1; }).sort(function (a, b) { return a - b; });
+    base = base[base.length >> 1];
+    return m.map(function (b) {
+      var h = b.y1 - b.y0 + 1;
+      if (isSep(b) || h <= dh * 0.45) return isSep(b) && b.y0 > base - dh * 0.5 ? { ch: 'sep', x: b.x0 } : null;     // "," "." on the line; specks above it are dropped
+      if (h > dh * 1.5) return { ch: '?', x: b.x0 };
+      var s = blobShape(b, W), best = [];
+      Object.keys(THAI_DIGITS).forEach(function (d) {
+        THAI_DIGITS[d].forEach(function (t) {
+          var e = 0; for (var i = 0; i < s.g.length; i++) { var v = s.g[i] - t.g[i]; e += v * v; }
+          e += 30 * Math.pow(Math.log(s.r / t.r), 2);
+          best.push([d, e]);
+        });
+      });
+      best.sort(function (a, b) { return a[1] - b[1]; });
+      var alt = [];
+      best.forEach(function (x) { if (!alt.some(function (y) { return y[0] === x[0]; })) alt.push(x); });
+      return { ch: alt[0][0], x: b.x0, alt: alt.slice(0, 3) };
+    }).filter(Boolean);
+  }
+  // the glyphs as numbers: the best reading first, then the readings with one digit swapped for its runner-up.
+  // A separator followed by exactly two digits at the end is the decimal point. [] when it is not Thai digits (e.g. "168,000")
+  function scanValues(gs) {
+    if (!gs || !gs.length || gs.some(function (g) { return g.ch === '?'; })) return [];
+    var ds = gs.filter(function (g) { return g.ch !== 'sep'; }), dot = -1;
+    if (!ds.length || ds.length > 10 || ds.some(function (g) { return g.alt[0][1] > 40; })) return [];
+    gs.forEach(function (g, i) {
+      var rest = gs.slice(i + 1);
+      if (g.ch === 'sep' && rest.length === 2 && rest.every(function (x) { return x.ch !== 'sep'; })) dot = ds.length - 2;
+    });
+    var val = function (pick) { var t = ''; pick.forEach(function (c, i) { if (i === dot) t += '.'; t += c.charCodeAt(0) - 0x0E50; }); return Number(t); };
+    var best = ds.map(function (g) { return g.ch; }), out = [val(best)];
+    ds.forEach(function (g, i) {
+      g.alt.slice(1).forEach(function (x) { if (x[1] < g.alt[0][1] * 2 + 8) { var p = best.slice(); p[i] = x[0]; out.push(val(p)); } });
+    });
+    return out;
+  }
+  // A scanned table whose price cells are already printed is the TOR's ราคากลาง table (บก.06, e.g. กฟส.เดชอุดม), not an offer
+  // form: read จำนวน × ราคา/หน่วย = เป็นเงิน from the picture, a reading kept only when the product matches the printed amount
+  // to the satang. read(box) → glyphs of the cell, null when the cell is empty. null when the price cells are empty (a form to fill)
+  function scanPriced(rows, read) {
+    var r = rows.length === 1 && rows[0].table.scanned && rows[0].box;
+    if (!r) return null;
+    var price = read(r.price), amount = read(r.amount);
+    if (!price && !amount) return null;
+    var out = { priced: true }, Q = scanValues(read(r.qty)), P = scanValues(price);
+    var sums = rows[0].table.sums.map(function (s) { return s.box ? scanValues(read(s.box)) : []; });
+    var A = scanValues(amount).concat(sums[0] || []);
+    Q.some(function (q) {
+      return q >= 1000 && q === Math.round(q) && P.some(function (p) {
+        var a = Math.round(q * p * 100) / 100;
+        if (!(p > 0 && p < 100) || !A.some(function (x) { return Math.abs(x - a) < 0.005; })) return false;
+        out.qty = q; out.mid = p; out.amount = a; return true;
+      });
+    });
+    if (out.qty) {
+      out.total = Math.round(out.amount * (1 + VAT) * 100) / 100;
+      out.totalRead = (sums[sums.length - 1] || []).some(function (x) { return Math.abs(x - out.total) < 0.005; });
+    }
+    return out;
+  }
   function gridTables(ink0, W, H, S, pageNo) {
     // straighten the page: deskewed (X, Y) = (x − y·t, y + x·t), so a page point is (X + Y·t, Y − X·t)
     var t0 = scanSkew(ink0, W, H), ink = ink0;
@@ -505,6 +666,7 @@
     var most = Math.max.apply(null, bands.map(function (b) { return b.xs.length; }).concat([0]));
     if (most < 5) return [];                                   // at least: item | quantity | price | amount
     var bodyIdx = bands.map(function (b, k) { return b.xs.length === most ? k : -1; }).filter(function (k) { return k >= 0; });
+    if (bodyIdx[0] === 0 && bodyIdx.length > 1) bodyIdx.shift();   // a header split by the same column lines as the items (บก.06)
     var first = bodyIdx[0], lastBody = bodyIdx[bodyIdx.length - 1];
     if (first < 1) return [];                                  // no header above the items
     var xs0 = bands[first].xs, n = xs0.length - 1, line = 0.8;
@@ -556,7 +718,11 @@
     // back to page positions: cells move sideways with their row, a row's line height is taken over the money columns
     var mid = (cols.price[0] + cols.amount[1]) / 2;
     var shift = function (c, y) { return [c[0] + y * t0, c[1] + y * t0]; };
-    out.forEach(function (r) {
+    // a cell as a page box [x0, y0, x1, y1], to read what is printed in it
+    var box = function (c, y0, y1) { var xm = (c[0] + c[1]) / 2, ym = (y0 + y1) / 2; return [c[0] + 1 + ym * t0, y0 + 1.5 - xm * t0, c[1] - 1 + ym * t0, y1 - 1.5 - xm * t0]; };
+    out.forEach(function (r, i) {
+      var b = rows[i].band;
+      r.box = { qty: box(cols.qty, b.y0, b.y1), price: box(cols.price, b.y0, b.y1), amount: box(cols.amount, b.y0, b.y1) };
       r.cells = { qty: shift(cols.qty, r.y), price: shift(cols.price, r.y), amount: shift(cols.amount, r.y) };
       r.y -= mid * t0;
     });
@@ -564,9 +730,18 @@
     var keys = sumBands.length === 3 ? ['amount', 'vat', 'total'] : sumBands.length === 2 ? ['amount', 'total'] : ['amount'];
     t.sums = sumBands.map(function (b, k) {
       var c = [xs0[n - 1] + line, xs0[n] - line], y = (b.y0 + b.y1) / 2 + cap / 2;
-      return { key: keys[k], y: y - (c[0] + c[1]) / 2 * t0, h: h, across: false, blank: [], cell: shift(c, y) };
+      return { key: keys[k], y: y - (c[0] + c[1]) / 2 * t0, h: h, across: false, blank: [], cell: shift(c, y), box: box(c, b.y0, b.y1) };
     });
     return out;
+  }
+  // the glyphs printed in a page box [x0, y0, x1, y1] (points) of a rendered page; null when the box is blank
+  function cellGlyphs(canvas, b) {
+    var S = RENDER_SCALE, x0 = Math.max(0, Math.round(b[0] * S)), y0 = Math.max(0, Math.round(b[1] * S));
+    var w = Math.min(canvas.width, Math.round(b[2] * S)) - x0, h = Math.min(canvas.height, Math.round(b[3] * S)) - y0;
+    if (w < 4 || h < 4) return null;
+    var d = canvas.getContext('2d').getImageData(x0, y0, w, h).data, ink = new Uint8Array(w * h), any = 0;
+    for (var i = 0, p = 0; i < ink.length; i++, p += 4) { ink[i] = d[p] + d[p + 1] + d[p + 2] < 384 ? 1 : 0; any |= ink[i]; }
+    return any ? scanGlyphs(ink, w, h) : null;
   }
   function scanTables(canvas, pageNo) {
     var W = canvas.width, H = canvas.height, d = canvas.getContext('2d').getImageData(0, 0, W, H).data, ink = new Uint8Array(W * H);
@@ -669,7 +844,7 @@
       var lib = await loadPdfJs();
       st.bytes = data.slice();          // pdf.js hands its copy to the worker; the original file is kept untouched here
       var pdf = await lib.getDocument({ data: data }).promise;
-      var text = '';
+      var text = '', scanTor = null;
       st.pdf = pdf; st.name = name; st.pages = []; st.rows = []; st.id = savedId || null; st.saveState = '';
       for (var n = 1; n <= pdf.numPages; n++) {
         var page = await pdf.getPage(n);
@@ -693,6 +868,7 @@
         st.pages.push({ w: vp.width, h: vp.height, bg: canvas, nums: thaiDigitRuns(items) });
         // a scanned page (only a picture, no text) is read from the table lines drawn on it
         var found = items.length ? detectTables(items, n - 1) : scanTables(canvas, n - 1);
+        if (!items.length && !scanTor) scanTor = scanPriced(found, function (b) { return cellGlyphs(canvas, b); });
         found.forEach(function (r) {
           if (!r.cells) r.cells = snapCells(r.y, r.h, r.table.cols, r.table, canvas);
           r.table.sums.forEach(function (sm) {
@@ -705,6 +881,22 @@
       }
       if (savedState) applySnapshot(savedState);
       if (!savedId) st.name = site || officeSite(text) || name;      // a new job is named after its site, so it sits under that site in the list
+      if (!savedId && scanTor) {
+        // a scanned บก.06 (กฟส.เดชอุดม): its table already carries the ราคากลาง, so it opens แบบฟอร์มเปล่า with the figures read
+        // from the picture; the site is the one picked, else the one whose วงเงิน / จำนวน in ตารางประมูล matches
+        if (!st.bids) await call({ action: 'list' }, BIDS_API).then(function (j) { st.bids = j.items || []; }, function () { st.bids = []; });
+        var sb = (st.fromBids && (st.bids || []).filter(function (x) { return x.id === st.fromBids.id; })[0]) || (site && bidFor(site)) ||
+          (scanTor.qty && (st.bids || []).filter(function (x) { return Math.abs(num(x.budget) - scanTor.total) < 1 || num(x.qty) === scanTor.qty; })[0]) || bidFor(name);
+        var sd = blankDefaults(sb || (st.fromBids || (site ? { site: site } : null)));
+        if (scanTor.qty) { sd.qty = String(scanTor.qty); sd.mid = String(scanTor.mid); sd.torRef = String(scanTor.total); }
+        closeJob();
+        st.blank = sd;
+        st.blankMsg = 'ไฟล์ ' + name + ' เป็นตารางราคากลาง (บก.06) แบบสแกน ไม่มีแบบฟอร์มใบเสนอราคา ระบบจึงใช้แบบฟอร์มเปล่า' + (sb ? ' ของไซด์ ' + sb.site : '') +
+          (scanTor.qty ? ' • อ่านจากภาพ: จำนวน ' + fmtNum(scanTor.qty) + ' ราย × ราคากลาง ' + money(scanTor.mid) + ' บาท = ' + money(scanTor.amount) + ' บาท รวมภาษี ' + money(scanTor.total) + ' บาท' +
+            (scanTor.totalRead ? ' (ตรงกับยอดรวมในตาราง)' : '') + ' กรุณาตรวจทานกับไฟล์ก่อนสร้างแบบฟอร์ม' : ' • อ่านตัวเลขจากภาพไม่ได้ กรุณากรอกจำนวน (ราย) และราคากลางต่อหน่วยตามตาราง') +
+          (sb ? '' : ' • ไม่พบไซด์นี้ในตารางประมูล กรุณากรอกชื่อหน่วยงานและพื้นที่');
+        return;
+      }
       await readPrintedQty();
       filled = await qtyFromBids() || st.rows.some(function (r) { return r.qtyOcr; });
       if (!savedId && isTorText(text) && (!st.rows.length || isBk06(text))) {
