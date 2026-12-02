@@ -92,9 +92,20 @@ function buildRows(
       const qty = quoteQty ?? bid.qty;
       // The winning unit price comes from our quotation, else ราคาปี70 of the bid table.
       const auction = price ?? (bid.price_bid || null);
+      // A site with no ราคากลาง in the bid table (อำนาจเจริญ, read from a บก.06 without one) is still
+      // counted, as on ตารางประมูลแจ้งเตือน and its map, when its จำนวนราย is known: ราคากลาง is then
+      // งบประมาณ ÷ 1.07 ÷ จำนวนราย (1,236,385 ÷ 1.07 ÷ 165,071 = 7.00).
+      const midFromQty =
+        !(bid.mid_price && bid.mid_price > 0) &&
+        bid.budget &&
+        bid.budget > 0 &&
+        qty
+          ? Math.round((bid.budget / 1.07 / qty) * 100) / 100
+          : null;
+      const mid = midFromQty ?? bid.mid_price;
       const missing = [
         !(bid.budget && bid.budget > 0) && "งบประมาณ",
-        !(bid.mid_price && bid.mid_price > 0) && "ราคากลาง",
+        !(mid && mid > 0) && "ราคากลาง",
         !auction && "ราคาที่ชนะ",
       ]
         .filter(Boolean)
@@ -112,12 +123,13 @@ function buildRows(
               name: bid.site,
               bidId: bid.id,
               budget: bid.budget!,
-              price: bid.mid_price!,
+              price: mid!,
+              priceFrom: midFromQty != null ? "qty" : "table",
               auction: auction!,
               qty,
               qtyFrom: quoteQty != null ? "quote" : qty ? "table" : null,
               // ราย/เดือน: the quotation's quantity, else the table's, else งบประมาณ ÷ 1.07 (VAT) ÷ ราคากลาง
-              jobs: (qty ?? bid.budget! / 1.07 / bid.mid_price!) / 12,
+              jobs: (qty ?? bid.budget! / 1.07 / mid!) / 12,
             },
       };
     });

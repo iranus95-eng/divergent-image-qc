@@ -104,6 +104,7 @@ export type BidSource = {
   auction: number;
   qty?: number | null; // ราย per year from the site's quotation, else from the bid table
   qtyFrom?: "quote" | "table" | null;
+  priceFrom?: "table" | "qty"; // "qty": the table has no ราคากลาง, so it is งบประมาณ ÷ 1.07 ÷ จำนวนราย
 };
 // Monthly jobs: the quotation's (else the bid table's) quantity ÷ 12, else งบประมาณ (VAT removed) ÷ ราคากลาง ÷ 12.
 const jobsOf = (v: Pick<Values, "budget" | "price">, bid?: BidSource) =>
@@ -529,7 +530,10 @@ export default function NoticeCalculator({
         )}
         <p className="text-sm text-slate-500 mt-2">
           บันทึกข้อมูลแยกเฉพาะไซด์ {siteName} • งบประมาณ {fmt(bid.budget)} บาท
-          และราคากลาง {bid.price} บาท/ราย จากตารางประมูลแจ้งเตือน
+          และราคากลาง {bid.price} บาท/ราย
+          {bid.priceFrom === "qty"
+            ? " (ตารางประมูลไม่มีราคากลาง คำนวณจากงบประมาณ ÷ 1.07 ÷ จำนวนราย) "
+            : " จากตารางประมูลแจ้งเตือน "}
           {bid.qty
             ? "จำนวนราย " +
               bid.qty.toLocaleString("th-TH") +
