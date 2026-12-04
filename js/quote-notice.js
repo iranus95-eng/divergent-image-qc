@@ -1205,9 +1205,19 @@
     return d.midGuess && num(d.qty) > 0 ? 'TOR ไม่มีตารางรายละเอียด: จำนวน ' + fmtNum(num(d.qty)) + ' ราย × ราคากลาง ' + money(num(d.mid)) + ' บาท คำนวณย้อนจาก' +
       (d.torRef ? 'ราคากลาง ' + money(num(d.torRef)) : 'วงเงิน ' + money(num(d.torBudget))) + ' บาท (เป็นค่าประมาณ) ถ้าราคากลางต่อหน่วยไม่ใช่ค่านี้ แก้ช่องราคากลางแล้วระบบคำนวณจำนวนใหม่ให้' : '';
   }
+  // A TOR without its money table only gives the pair as a guess (8 บาท tried first), and a budget can split exactly at
+  // more than one price (กฟจ.อุบลราชธานี: 1,215,480 = 173,640 × 7 = 151,935 × 8). A ราคากลาง already known (the site's row
+  // in ตารางประมูลแจ้งเตือน, or typed) that also gives the TOR's money to the satang wins over the guess.
+  function keepKnownMid(got, mid) {
+    if (!got.guess || !(num(mid) > 0)) return;
+    var q = (got.ref && budgetQty(got.ref, mid, 0.011)) || budgetQty(got.budget, mid, 0.011);
+    if (!q) return;
+    got.qty = q; got.mid = String(num(mid)); delete got.guess;
+  }
   // the blank form's fields: the site's figures from ตารางประมูลแจ้งเตือน, overwritten by what the TOR says
   function blankFromTor(text, bid) {
     var d = blankDefaults(bid), got = torFields(text);
+    keepKnownMid(got, d.mid);
     applyTor(d, got);
     if (got.guess) d.qtyAuto = true;
     if (!num(d.qty) && d.torBudget && num(d.mid)) { d.qty = torQty(d, d.mid); d.qtyAuto = !!d.qty; }
@@ -1562,7 +1572,9 @@
         var tc = await (await pdf.getPage(n)).getTextContent();
         text += ' ' + torText(tc.items);
       }
-      var got = torFields(text), keys = Object.keys(got);
+      var got = torFields(text);
+      if (!st.blank.midGuess) keepKnownMid(got, st.blank.mid);
+      var keys = Object.keys(got);
       applyTor(st.blank, got);
       if (got.guess) st.blank.qtyAuto = true;
       else { st.blank.midGuess = ''; if (got.budget && !got.qty && num(st.blank.mid)) { var bq = torQty(st.blank, st.blank.mid); if (bq) { st.blank.qty = bq; st.blank.qtyAuto = true; } } }

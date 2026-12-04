@@ -66,6 +66,31 @@ this.torFields=torFields;this.blankFromTor=blankFromTor;this.budgetQty=budgetQty
   assert.equal(JSON.stringify(ctx.guessPair(806238.58)),'[107642,7]');
   assert.equal(ctx.isTorText('ใบเสนอราคา ลำดับ รายการ จำนวน ราคาต่อหน่วย'),false);
 }
+// กฟจ.อุบลราชธานี ปี 2570: a TOR without its money table, ราคากลาง 1,300,563.60 = 1,215,480 + VAT, which splits exactly at
+// 8 บาท (151,935 ราย, the first guess) and at 7 บาท (173,640 ราย, the real one in ตารางประมูลแจ้งเตือน). The site's own
+// ราคากลาง wins over the guess when it also fits the TOR's money to the satang; a guess stays a guess without one
+{
+  const text='แบบ บก.06 ตารางแสดงวงเงินงบประมาณที่ได้รับจัดสรร 1. ชื่อโครงการ จ้างเหมาบุคคลภายนอกจัดส่งหนังสือแจ้งเตือนค่าไฟฟ้า ของ กฟจ.อุบลราชธานี ประจำปี 2570 '+
+    '2. หน่วยงานเจ้าของโครงการ การไฟฟ้าส่วนภูมิภาคจังหวัดอุบลราชธานี 3. วงเงินงบประมาณที่ได้รับจัดสรร 1,300,563.60 บาท '+
+    '4. วันที่กำหนดราคากลาง (ราคาอ้างอิง) ณ วันที่ 10 พฤศจิกายน 2569 เป็นเงิน 1,300,563.60 บาท';
+  const f=ctx.torFields(text);
+  assert.equal(f.qty,'151935');
+  assert.equal(f.mid,'8');
+  assert.equal(f.guess,'1');
+  const d=ctx.blankFromTor(text,{site:'อุบลราชธานี',office:'กฟจ.อุบลราชธานี',budget:1300563.60,qty:173640,mid_price:7,bid_date:'2026-11-27'});
+  assert.equal(d.qty,'173640');
+  assert.equal(d.mid,'7');
+  assert.ok(!d.midGuess);
+  assert.equal(ctx.blankBudget(d),1300563.6);
+  // a row whose ราคากลาง does not fit the TOR's money is not trusted: the guess is kept, marked as one
+  const g=ctx.blankFromTor(text,{site:'อุบลราชธานี',budget:1300563.60,mid_price:6.5});
+  assert.equal(g.mid,'8');
+  assert.equal(g.midGuess,'1');
+  // no row: the guess as before
+  const n=ctx.blankFromTor(text,null);
+  assert.equal(n.qty,'151935');
+  assert.equal(n.midGuess,'1');
+}
 // กฟจ.ร้อยเอ็ด ปี 2570 (pB0.pdf, Word): บก.06 with its own money table — 208,785 ราย × 7.00 = 1,461,495.00, budget rounded up
 // to 1,461,500 + VAT = 1,563,805 — and numbers split into touching pieces ("1" "," "563" …), joined back as in torText()
 {
