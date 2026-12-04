@@ -257,6 +257,7 @@
   function sumKey(str) {
     if (SUM.total.test(str)) return 'total';
     if (/ไม\S{0,2}รวมภาษี|ก\S{0,2}อนภาษี/.test(str)) return 'amount';   // "ราคารวมก่อนภาษีมูลค่าเพิ่ม" is the sum before VAT
+    if (/รวมภาษี/.test(str)) return 'total';   // "จำนวนเงินรวมภาษีมูลค่าเพิ่ม" is the sum with VAT (e.g. กฟส.กันทรลักษ์)
     if (SUM.vat.test(str)) return 'vat';
     if (SUM.amount.test(str)) return 'amount';
     return null;
@@ -266,7 +267,9 @@
     var offer = near.filter(function (i) { return /ราคาท\S{0,3}เสนอ/.test(i.str); })[0];
     if (!offer) return null;
     var right = function (i) { return center(i) > offer.x - 40; };
-    var unit = near.filter(function (i) { return COL.unit.test(i.str) && right(i); }).sort(function (a, b) { return a.x - b.x; })[0];
+    // "ต่อหน่วย" under "ราคาที่เสนอ" before one of the reference group ending just left of it (e.g. กฟส.กันทรลักษ์)
+    var inOffer = function (i) { var c = center(i); return c >= offer.x - 2 && c <= offer.x + offer.w + 2; };
+    var unit = near.filter(function (i) { return COL.unit.test(i.str) && right(i); }).sort(function (a, b) { return (inOffer(b) - inOffer(a)) || (a.x - b.x); })[0];
     if (!unit) {
       // narrow column: "ต่อ" on one line and "หน่วย" wrapped onto the next line (e.g. กฟส.สังขะ)
       var per = near.filter(function (i) { return /^ต\S{0,2}อ$/.test(i.str.trim()) && right(i); }).sort(function (a, b) { return a.x - b.x; })[0];
@@ -280,6 +283,9 @@
     }
     // "รวม", or "รวม(ไม่รวม" with "ภาษีมูลค่าเพิ่ม)" wrapped onto the next line (e.g. กฟส.ด่านขุนทด)
     var sum = near.filter(function (i) { return /^รวม(\s*\(\s*ไม\S{0,2}\s*รวม.*)?$/.test(i.str.trim()) && right(i); }).sort(function (a, b) { return a.x - b.x; })[0];
+    // "ราคาที่เสนอ รวมเป็นเงิน" over "(ไม่รวมภาษีมูลค่าเพิ่ม)" (e.g. กฟส.กันทรลักษ์): the bracketed line spans the cell
+    if (!sum && unit) sum = near.filter(function (i) { return /^\(\s*ไม\S{0,2}\s*รวมภาษี/.test(i.str.trim()) && center(i) > center(unit); }).sort(function (a, b) { return a.x - b.x; })[0] ||
+      near.filter(function (i) { return /^รวมเป็นเงิน$/.test(i.str.trim()) && center(i) > center(unit); }).sort(function (a, b) { return a.x - b.x; })[0];
     // "(ราย)" under the quantity header; a bare "ราย" can also be a split piece of "รายการ" in the first
     // columns (e.g. กฟส.เสิงสาง), so prefer the bracketed one, then the right-most (closest to the prices)
     var qty = near.filter(function (i) { return /\(?\s*ราย\s*\)?$/.test(i.str.trim()) && i.str.trim().length <= 7 && center(i) < offer.x; })

@@ -55,6 +55,19 @@ function mid(r){return (r[0]+r[1])/2;}
   assert.deepEqual([...t.cols],['qty','price','amount','vat','total']);
   assert.deepEqual([...t.sums.map(s=>[s.key,s.across,s.blank.length])],[['amount',true,3]]);
 }
+// กฟส.กันทรลักษ์: "ราคา อ้างอิง ต่อหน่วย" (7.00) between จำนวน and "ราคาที่เสนอ ต่อหน่วย"; the offered sum is "ราคาที่เสนอ รวมเป็นเงิน
+// (ไม่รวมภาษีมูลค่าเพิ่ม)"; the reference price is not a second quantity, and "จำนวนเงินรวมภาษีมูลค่าเพิ่ม" is the grand total
+{
+  const r=rows('quote-notice-kantharalak.json');
+  assert.equal(r.length,1);
+  assert.equal(r[0].qty,164785);
+  const t=r[0].table;
+  assert.deepEqual([...t.cols],['qty','price','amount']);
+  assert.ok(t.bounds.qty[1]<294,'reference price outside the quantity column');
+  assert.ok(mid(t.bounds.price)>349&&mid(t.bounds.price)<388,'offered ต่อหน่วย column');
+  assert.ok(mid(t.bounds.amount)>420,'offered รวม column');
+  assert.deepEqual([...t.sums.map(s=>s.key)],['amount','vat','total']);
+}
 // กฟส.ด่านขุนทด: "ราคาที่เสนอ (บาท)" over "ต่อหน่วย" | "รวม(ไม่รวม" + "ภาษีมูลค่าเพิ่ม)" wrapped; quantity under "ปริมาณ งานจ้าง (ราย)"
 {
   const r=rows('quote-notice-dankhunthot.json');
