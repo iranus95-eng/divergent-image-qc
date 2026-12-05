@@ -26,6 +26,28 @@ const AUTH_URL='https://neauzvqroaszvqffahkv.functions.supabase.co/web-fallback-
 const SESSION_KEY='divergent_web_session_token_v1';
 const FALLBACK_SESSION_KEY='divergent_fallback_session_token';
 const form=document.getElementById('loginForm'),btn=document.getElementById('loginBtn'),statusEl=document.getElementById('status');
+const LOGIN_ERRORS=new Map(Object.entries({
+  INVALID_CREDENTIALS:'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',
+  USER_DISABLED:'บัญชีถูกระงับ',
+  USER_EXPIRED:'บัญชีหมดอายุ',
+  CREDENTIALS_REQUIRED:'กรอก Username และ Password ให้ครบ'
+}));
+
+function readLoginError(value){
+  if(typeof value==='string')return value.trim();
+  if(Array.isArray(value))return value.map(readLoginError).filter(Boolean).join(' · ');
+  if(!value||typeof value!=='object')return '';
+  return LOGIN_ERRORS.get(value.code)||readLoginError(value.message)||readLoginError(value.detail)||readLoginError(value.msg)||readLoginError(value.error);
+}
+
+function loginErrorMessage(body,httpStatus){
+  const code=body?.error?.code||body?.error||body?.code;
+  const fallback='เข้าสู่ระบบไม่สำเร็จ (HTTP '+httpStatus+')';
+  if(httpStatus>=500)return fallback;
+  const message=LOGIN_ERRORS.get(code)||readLoginError(body?.detail)||readLoginError(body?.message)||readLoginError(body?.error);
+  return LOGIN_ERRORS.get(message)||message||fallback;
+}
+
 form.addEventListener('submit',async(e)=>{
   e.preventDefault();
   statusEl.textContent='';
@@ -36,7 +58,7 @@ form.addEventListener('submit',async(e)=>{
   try{
     const r=await fetch(AUTH_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'login',username,password})});
     const t=await r.text();let d={};try{d=t?JSON.parse(t):{}}catch(_){ }
-    if(!r.ok){const m={INVALID_CREDENTIALS:'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง',USER_DISABLED:'บัญชีถูกระงับ',USER_EXPIRED:'บัญชีหมดอายุ',CREDENTIALS_REQUIRED:'กรอก Username และ Password ให้ครบ'};throw new Error(m[d?.error]||d?.detail||d?.error||('HTTP '+r.status));}
+    if(!r.ok)throw new Error(loginErrorMessage(d,r.status));
     const token=d.session_token||d.token||d.session?.token||'';
     if(!token)throw new Error('LOGIN_TOKEN_MISSING');
     localStorage.setItem(SESSION_KEY,token);
