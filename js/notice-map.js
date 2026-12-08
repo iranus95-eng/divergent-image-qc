@@ -3,7 +3,8 @@
  * ศรีสะเกษ อุบลราชธานี), drawn from the rows of ตารางประมูลแจ้งเตือน, in the look of the user's map of 21 พ.ย. 69
  * (each province its own colour and name badge, a won district keeps its colour with a red outline),
  * so it follows the table every time a result changes:
- *  - 🏆 gold   : a site we won (status "ชนะประมูล"), plus the districts its office also serves (COVER, from the map we used before)
+ *  - 🏆 gold   : a site we won (status "ชนะประมูล"), plus the districts its office also serves (OFFICES as staff listed them, else
+ *                 the quotation's sub-branches, else COVER from the map we used before)
  *  - 📍 orange : only the sites picked with their "📍 เป้าหมาย" buttons (several at once) in the site list (NoticeMap.setFocus); the other sites
  *                 still waiting for their auction or result are not marked (user, 3 พ.ย. 69), only named in the tooltip
  *  - ✕ grey   : a site we did not win (status "ไม่ชนะประมูล"), when nothing else is marked there
@@ -36,6 +37,12 @@
     'นครราชสีมา/พิมาย': ['นครราชสีมา/ห้วยแถลง'],   // ห้วยแถลง goes with พิมาย (user, 9 พ.ย. 69)
     // one job: บัวใหญ่ with บัวลาย, สีดา and แก้งสนามนาง (user, 10 พ.ย. 69)
     'นครราชสีมา/บัวใหญ่': ['นครราชสีมา/บัวลาย', 'นครราชสีมา/สีดา', 'นครราชสีมา/แก้งสนามนาง']
+  };
+  // the offices under a site, as staff listed them from the PEA RegStGrp list: these districts and no others, in place of the
+  // quotation's sub-branches and COVER (กฟจ.ยโสธร E031xx: กุดชุม คำเขื่อนแก้ว ป่าติ้ว ทรายมูล ไทยเจริญ; มหาชนะชัย ค้อวัง
+  // เลิงนกทา belong to other offices: user, 8 ธ.ค. 69)
+  var OFFICES = {
+    'ยโสธร/เมืองยโสธร': ['ยโสธร/กุดชุม', 'ยโสธร/คำเขื่อนแก้ว', 'ยโสธร/ป่าติ้ว', 'ยโสธร/ทรายมูล', 'ยโสธร/ไทยเจริญ']
   };
   // a site named after a tambon, not a district
   var ALIAS = { 'จอหอ': 'เมืองนครราชสีมา', 'หมูสี': 'ปากช่อง' };
@@ -215,8 +222,10 @@
       ds.forEach(function (d) { add(d, kind, site); });
       if (kind !== 'won') return;
       // a won site's other offices: the sub-branches in its quotation, else the districts the old map showed (COVER)
-      var sub = districtsOfNames(BRANCHES[r.id], ds[0].p).filter(function (d) { return ds.indexOf(d) < 0; });
-      if (sub.length) sub.forEach(function (d) { add(d, 'cover', site); });
+      var own = OFFICES[ds[0].key];
+      var sub = own ? [] : districtsOfNames(BRANCHES[r.id], ds[0].p).filter(function (d) { return ds.indexOf(d) < 0; });
+      if (own) own.forEach(function (k) { if (g.byKey[k]) add(g.byKey[k], 'cover', site); });
+      else if (sub.length) sub.forEach(function (d) { add(d, 'cover', site); });
       else ds.forEach(function (d) { (COVER[d.key] || []).forEach(function (k) { if (g.byKey[k]) add(g.byKey[k], 'cover', site); }); });
       ds.forEach(function (d) { (ALSO[d.key] || []).forEach(function (k) { if (g.byKey[k]) add(g.byKey[k], 'cover', site); }); });
     });
@@ -389,5 +398,5 @@
     document.head.appendChild(s);
   }
 
-  window.NoticeMap = { html: function (rows) { style(); return html(rows); }, setBranches: function (b) { BRANCHES = b || {}; }, setQty: function (f) { QTY = typeof f === 'function' ? f : null; }, setFocus: function (ids) { FOCUS = ids == null ? [] : [].concat(ids); }, branchNames: branchNames, districtsOfNames: districtsOfNames, download: download, pictureSvg: pictureSvg, districtsOf: districtsOf, marks: marks, state: state, COVER: COVER, ALSO: ALSO };
+  window.NoticeMap = { html: function (rows) { style(); return html(rows); }, setBranches: function (b) { BRANCHES = b || {}; }, setQty: function (f) { QTY = typeof f === 'function' ? f : null; }, setFocus: function (ids) { FOCUS = ids == null ? [] : [].concat(ids); }, branchNames: branchNames, districtsOfNames: districtsOfNames, download: download, pictureSvg: pictureSvg, districtsOf: districtsOf, marks: marks, state: state, COVER: COVER, ALSO: ALSO, OFFICES: OFFICES };
 })();
