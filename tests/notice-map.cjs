@@ -157,11 +157,11 @@ console.log('notice-map branches: ok');
   const pbs=[...svg.matchAll(/<g class="nm-pb"><rect x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)"/g)].map(m=>[+m[1],+m[2],+m[1]+ +m[3],+m[2]+ +m[4]]);
   assert.equal(pbs.length,12); assert.ok(cups.length>40);
   for (const [x,y] of cups) for (const b of pbs) assert.ok(x+9<b[0]||x-9>b[2]||y+9<b[1]||y-9>b[3],'badge over trophy at '+x+','+y); }
-// กฟจ.ยโสธร covers only the offices staff listed (E031xx + มหาชนะชัย), even if its quotation names others (user, 8 ธ.ค. 69)
+// กฟจ.ยโสธร covers only the offices staff listed (E031xx + มหาชนะชัย, ค้อวัง), even if its quotation names others (user, 8 ธ.ค. 69)
 { M.setBranches({92:['เลิงนกทา','มหาชนะชัย']});
   const my=M.marks([{id:92,site:'ยโสธร',status:'ชนะประมูล'}]), s=k=>M.state(my.m[k]);
-  ['เมืองยโสธร','กุดชุม','คำเขื่อนแก้ว','ป่าติ้ว','ทรายมูล','ไทยเจริญ','มหาชนะชัย'].forEach(n=>assert.equal(s('ยโสธร/'+n),'won',n));
-  ['ค้อวัง','เลิงนกทา'].forEach(n=>assert.equal(s('ยโสธร/'+n),'',n));
+  ['เมืองยโสธร','กุดชุม','คำเขื่อนแก้ว','ป่าติ้ว','ทรายมูล','ไทยเจริญ','มหาชนะชัย','ค้อวัง'].forEach(n=>assert.equal(s('ยโสธร/'+n),'won',n));
+  ['เลิงนกทา'].forEach(n=>assert.equal(s('ยโสธร/'+n),'',n));
   // เลิงนกทา goes with อำนาจเจริญ
   const ma=M.marks([{id:96,site:'อำนาจเจริญ',status:'ชนะประมูล'}]);
   assert.equal(M.state(ma.m['ยโสธร/เลิงนกทา']),'won'); assert.ok(ma.m['ยโสธร/เลิงนกทา'].cover.includes('อำนาจเจริญ'));

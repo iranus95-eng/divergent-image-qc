@@ -40,10 +40,10 @@
     'อำนาจเจริญ/เมืองอำนาจเจริญ': ['ยโสธร/เลิงนกทา']   // เลิงนกทา (ยโสธร) is served by อำนาจเจริญ (user, 8 ธ.ค. 69)
   };
   // the offices under a site, as staff listed them from the PEA RegStGrp list: these districts and no others, in place of the
-  // quotation's sub-branches and COVER (กฟจ.ยโสธร E031xx: กุดชุม คำเขื่อนแก้ว ป่าติ้ว ทรายมูล ไทยเจริญ, and มหาชนะชัย;
-  // ค้อวัง belongs to another office, เลิงนกทา to อำนาจเจริญ: user, 8 ธ.ค. 69)
+  // quotation's sub-branches and COVER (กฟจ.ยโสธร E031xx: กุดชุม คำเขื่อนแก้ว ป่าติ้ว ทรายมูล ไทยเจริญ, and มหาชนะชัย
+  // with its sub-office ค้อวัง; เลิงนกทา belongs to อำนาจเจริญ: user, 8 ธ.ค. 69)
   var OFFICES = {
-    'ยโสธร/เมืองยโสธร': ['ยโสธร/กุดชุม', 'ยโสธร/คำเขื่อนแก้ว', 'ยโสธร/ป่าติ้ว', 'ยโสธร/ทรายมูล', 'ยโสธร/ไทยเจริญ', 'ยโสธร/มหาชนะชัย']
+    'ยโสธร/เมืองยโสธร': ['ยโสธร/กุดชุม', 'ยโสธร/คำเขื่อนแก้ว', 'ยโสธร/ป่าติ้ว', 'ยโสธร/ทรายมูล', 'ยโสธร/ไทยเจริญ', 'ยโสธร/มหาชนะชัย', 'ยโสธร/ค้อวัง']
   };
   // a site named after a tambon, not a district
   var ALIAS = { 'จอหอ': 'เมืองนครราชสีมา', 'หมูสี': 'ปากช่อง' };
