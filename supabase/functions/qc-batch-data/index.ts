@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { listBatchPhotos } from "../_shared/photo-store.ts";
 
 const H={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const U=Deno.env.get("SUPABASE_URL")!,K=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -36,8 +37,14 @@ Deno.serve(async(req)=>{
     const b=await req.json();
     const site=seg(b.siteCode),date=seg(b.rawDate),batch=seg(b.batchId),folder=`${site}/${date}/${batch}`;
 
-    const {data:files,error:fe}=await db.storage.from("insx-images").list(folder,{limit:1000,offset:0,sortBy:{column:"name",order:"asc"}});
-    if(fe)throw fe;
+    // Photos come from image_search_index (they may already live in R2 only);
+    // storage.list stays as the fallback for batches the index does not know.
+    let files:any[]|null=await listBatchPhotos(db,site,date,batch);
+    if(!files){
+      const {data,error:fe}=await db.storage.from("insx-images").list(folder,{limit:1000,offset:0,sortBy:{column:"name",order:"asc"}});
+      if(fe)throw fe;
+      files=data||[];
+    }
     const imgs=(files||[]).filter((x:any)=>x?.name&&!String(x.name).endsWith("/")).map((x:any)=>{
       const m=String(x.name).match(/^INSx(\d+)_/i);
       return {name:x.name,ca:m?.[1]||"",objectPath:`${folder}/${x.name}`};

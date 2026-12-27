@@ -1,4 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { r2ConfigFromEnv } from "../_shared/r2.ts";
+import { listBatchPhotos, signedPhotoUrl } from "../_shared/photo-store.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -10,6 +12,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const BUCKET = "insx-images";
 const EXPECTED_LINE_CHANNEL_ID = "2011407195";
+const R2 = r2ConfigFromEnv((k) => Deno.env.get(k));
 
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, {
   auth: { persistSession:false, autoRefreshToken:false }
@@ -212,13 +215,14 @@ Deno.serve(async(req:Request)=>{
     }
     if(action==="images"){
       const siteCode=safeSegment(body?.siteCode,"siteCode"),rawDate=safeSegment(body?.rawDate,"rawDate"),batchId=safeSegment(body?.batchId,"batchId");const folder=`${siteCode}/${rawDate}/${batchId}`;
+      const indexed=await listBatchPhotos(supabase,siteCode,rawDate,batchId);if(indexed)return json({files:indexed});
       const {data,error}=await supabase.storage.from(BUCKET).list(folder,{limit:1000,offset:0,sortBy:{column:"name",order:"asc"}});if(error)throw error;return json({files:(data||[]).filter(x=>x?.name&&!String(x.name).endsWith("/")).map(x=>({name:x.name,objectPath:`${folder}/${x.name}`}))});
     }
     if(action==="signed-url"){
       const objectPath=reqText(body?.objectPath,"objectPath");if(objectPath.includes("..")||objectPath.startsWith("/")||objectPath.includes("\\"))throw new Error("INVALID_OBJECT_PATH");
       const parts=objectPath.split("/");if(parts.length!==4)throw new Error("INVALID_OBJECT_PATH");const [siteCode,rawDate,batchId,fileName]=parts;safeSegment(siteCode,"siteCode");safeSegment(rawDate,"rawDate");safeSegment(batchId,"batchId");if(!/^INSx\d+_[0-9]{8}_[0-9]{6}\.(jpg|jpeg|png)$/i.test(fileName))throw new Error("INVALID_IMAGE_NAME");
       const {data:batch,error:batchError}=await supabase.from("image_batches").select("batch_id").eq("batch_id",batchId).eq("site_code",siteCode).eq("raw_date",rawDate).maybeSingle();if(batchError)throw batchError;if(!batch)return json({error:"BATCH_NOT_FOUND"},404);
-      const {data,error}=await supabase.storage.from(BUCKET).createSignedUrl(objectPath,900);if(error)throw error;if(!data?.signedUrl)throw new Error("SIGNED_URL_NOT_CREATED");return json({signedUrl:data.signedUrl,expiresIn:900});
+      const link=await signedPhotoUrl(supabase,R2,objectPath);return json({signedUrl:link.signedUrl,expiresIn:link.expiresIn});
     }
     return json({error:"UNKNOWN_ACTION"},400);
   }catch(error){
