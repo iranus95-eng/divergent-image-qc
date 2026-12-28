@@ -5,6 +5,8 @@ const J=(x:any,s=200)=>new Response(JSON.stringify(x),{status:s,headers:{...H,"c
 const CH="2011407195";
 const clean=(x:any,n=500)=>{const s=String(x??"").trim();return s?s.slice(0,n):null};
 const digits=(x:any)=>String(x??"").replace(/\D/g,"");
+// Site names compare by trimmed, single-spaced, lower-case text.
+const siteKey=(x:any)=>String(x??"").trim().replace(/\s+/g," ").toLowerCase();
 // Same hash compensation-api uses to find a profile by national ID (ยืนยันตัวตนพนักงาน).
 async function nidHash(nid:string){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(nid));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
 // The hash is unique across profiles: return it only when no other profile already holds it.
@@ -90,7 +92,7 @@ async function rowEmp(id:number){
     if(p){
       const rr=await db.from("employee_pay_rates")
         .select("id,site_name,rate_amount,rate_type,is_active")
-        .eq("payroll_profile_id",p.id).order("id");
+        .eq("payroll_profile_id",p.id).eq("is_active",true).order("id");
       if(rr.error)throw rr.error;
       rates=rr.data||[];
       const aa=await db.from("employee_payroll_adjustments")
@@ -104,33 +106,26 @@ async function rowEmp(id:number){
       if(ar.error)throw ar.error;
       areaRows=ar.data||[];
 
-      const used=new Set<number>();
-      rates=rates.map((rate:any)=>{
-        const site=String(rate.site_name||"").trim().toLowerCase();
-        let match=areaRows.find((x:any)=>!used.has(Number(x.id))&&String(x.site_name||"").trim().toLowerCase()===site);
-        if(!match)match=areaRows.find((x:any)=>!used.has(Number(x.id))&&Number(x.rate_per_unit)===Number(rate.rate_amount));
-        if(match)used.add(Number(match.id));
-        return {...rate,
-          master_row_id:match?.id||null,
-          source_row:match?.source_row||null,
-          work_count:match?.work_count??null,
-          gross_amount:match?.gross_amount??null
-        };
-      });
-      for(const area of areaRows){
-        if(used.has(Number(area.id)))continue;
-        rates.push({
-          id:null,
+      // One editor line per active area row of this batch. Each line borrows at most one active
+      // rate of the same site. Rates left over (old duplicates) are not shown, so the next save
+      // turns them off instead of adding a new area row for each of them.
+      const usedRates=new Set<number>();
+      rates=areaRows.map((area:any)=>{
+        const site=siteKey(area.site_name);
+        const rate=rates.find((x:any)=>!usedRates.has(Number(x.id))&&siteKey(x.site_name)===site);
+        if(rate)usedRates.add(Number(rate.id));
+        return {
+          id:rate?.id??null,
           site_name:area.site_name,
-          rate_amount:area.rate_per_unit,
+          rate_amount:area.rate_per_unit??rate?.rate_amount??null,
           rate_type:"per_unit",
-          is_active:area.is_active!==false,
+          is_active:true,
           master_row_id:area.id,
           source_row:area.source_row,
           work_count:area.work_count,
           gross_amount:area.gross_amount
-        });
-      }
+        };
+      });
     }
   }
   return {
@@ -176,6 +171,7 @@ async function syncRates(pid:number,rates:any[],uid:number,sourceMonth:string){
     if(work!==null&&(!Number.isFinite(work)||work<0))throw Error("INVALID_WORK_COUNT");
 
     let rid=Number(raw?.id||0);
+    if(rid&&keepRates.has(rid))rid=0;
     let prev=rid?oldMap.get(rid):null;
     if(rid&&!prev)throw Error("RATE_NOT_FOUND");
 
@@ -194,17 +190,17 @@ async function syncRates(pid:number,rates:any[],uid:number,sourceMonth:string){
     keepRates.add(rid);
 
     let mid=Number(raw?.master_row_id||0);
+    if(mid&&keepMasters.has(mid))mid=0;
     let master=mid?masterMap.get(mid):null;
     if(mid&&!master)throw Error("AREA_ROW_NOT_FOUND");
 
     if(!master&&prev){
-      const prevSite=String(prev.site_name||"").trim().toLowerCase();
-      master=masterRows.find((x:any)=>!keepMasters.has(Number(x.id))&&String(x.site_name||"").trim().toLowerCase()===prevSite)||
-             masterRows.find((x:any)=>!keepMasters.has(Number(x.id))&&Number(x.rate_per_unit)===Number(prev.rate_amount));
+      const prevSite=siteKey(prev.site_name);
+      master=masterRows.find((x:any)=>!keepMasters.has(Number(x.id))&&siteKey(x.site_name)===prevSite);
       if(master)mid=Number(master.id);
     }
     if(!master){
-      master=masterRows.find((x:any)=>!keepMasters.has(Number(x.id))&&String(x.site_name||"").trim().toLowerCase()===String(site).toLowerCase());
+      master=masterRows.find((x:any)=>!keepMasters.has(Number(x.id))&&siteKey(x.site_name)===siteKey(site));
       if(master)mid=Number(master.id);
     }
 
