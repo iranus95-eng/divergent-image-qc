@@ -988,7 +988,7 @@
   .qc-site-card{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:58px;margin:0;padding:10px 12px;text-align:left;border:1px solid #e5ddf3;border-radius:12px;background:#fff;color:#21173a;box-shadow:none;cursor:pointer;font:inherit;transition:border-color .15s,background .15s,box-shadow .15s}
   .qc-site-card:hover:not(:disabled){border-color:#a98be0;background:#faf7ff}
   .qc-site-card .qc-site-name{font-size:14px;font-weight:700;line-height:1.3}.qc-site-card .qc-site-type{font-size:11.5px;color:#756b89;line-height:1.3}
-  .qc-site-card.active{border-color:#6d3fc8!important;background:#6d3fc8!important;box-shadow:0 6px 16px rgba(109,63,200,.28)!important}.qc-site-card.active .qc-site-name{color:#fff}.qc-site-card.active .qc-site-type{color:#e9defb}
+  .qc-site-card.active{border-color:#6d3fc8!important;background:#6d3fc8!important;box-shadow:0 6px 16px rgba(109,63,200,.28)!important}.qc-site-card.active .qc-site-name{color:#fff}.qc-site-card.active .qc-site-type{color:#e9defb}.qc-site-card .qc-site-wait{color:#b7791f;font-weight:700}.qc-site-card.active .qc-site-wait{color:#ffe9b3}
   .qc-site-card:disabled{opacity:.5;cursor:not-allowed}
   .qc-site-picker-head .qc-site-chosen{margin-right:auto}.qc-site-toggle{height:auto!important;width:auto!important;margin:0!important;padding:6px 14px;font-size:13px;border-radius:999px;border:1px solid #cdbbef!important;background:#fff!important;color:#5b2bb5;box-shadow:none!important}
   .qc-site-picker.collapsed .qc-site-grid{display:none}
@@ -1319,28 +1319,49 @@ body.home-grid5-mode .main-shell .container{max-width:1540px!important;padding-l
           <div id="qcSiteGrid" class="qc-site-grid" role="group" aria-label="เลือก Site งาน แยกตามจังหวัด"></div>
       <select id="siteSelect" disabled hidden aria-hidden="true" tabindex="-1">
         <option value="">-- เลือก Site --</option>
-        <option value="UDON">การไฟฟ้าส่วนภูมิภาคสาขาอุดรธานี</option>
+        <option value="UDON" data-qc-hidden="lost">การไฟฟ้าส่วนภูมิภาคสาขาอุดรธานี</option>
         <option value="PHUWIANG">การไฟฟ้าส่วนภูมิภาคอำเภอภูเวียง</option>
         <option value="KRANUAN">การไฟฟ้าส่วนภูมิภาคสาขากระนวน</option>
-        <option value="KOSUM">การไฟฟ้าส่วนภูมิภาคอำเภอโกสุมพิสัย</option>
+        <option value="KOSUM" data-qc-hidden="lost">การไฟฟ้าส่วนภูมิภาคอำเภอโกสุมพิสัย</option>
         <option value="NONGSONGHONG">การไฟฟ้าส่วนภูมิภาคสาขาหนองสองห้อง</option>
         <option value="BANFANG">การไฟฟ้าส่วนภูมิภาคอำเภอบ้านฝาง</option>
-        <option value="PHUKHIAO">การไฟฟ้าส่วนภูมิภาคสาขาภูเขียว</option>
+        <option value="PHUKHIAO" data-qc-hidden="lost">การไฟฟ้าส่วนภูมิภาคสาขาภูเขียว</option>
         <option value="MANCHAKHIRI">การไฟฟ้าส่วนภูมิภาคสาขามัญจาคีรี</option>
-        <option value="CHATTURAT">การไฟฟ้าส่วนภูมิภาคสาขาจัตุรัส</option>
+        <option value="CHATTURAT" data-qc-hidden="lost">การไฟฟ้าส่วนภูมิภาคสาขาจัตุรัส</option>
         <option value="CHAIYAPHUM">การไฟฟ้าส่วนภูมิภาคจังหวัดชัยภูมิ</option>
-        <option value="KAENGKHRO">การไฟฟ้าส่วนภูมิภาคสาขาแก้งคร้อ</option>
-        <option value="NONGKI">การไฟฟ้าส่วนภูมิภาคสาขาหนองกี่</option>
+        <option value="KAENGKHRO" data-qc-hidden="lost">การไฟฟ้าส่วนภูมิภาคสาขาแก้งคร้อ</option>
+        <option value="NONGKI" data-qc-hidden="lost">การไฟฟ้าส่วนภูมิภาคสาขาหนองกี่</option>
         <option value="PRAKHONCHAI">การไฟฟ้าส่วนภูมิภาคสาขาประโคนชัย</option>
-        <option value="KORAT2">การไฟฟ้าส่วนภูมิภาคสาขาเมืองนครราชสีมา2 (หัวทะเล)</option>
+        <option value="KORAT2" data-qc-hidden="lost">การไฟฟ้าส่วนภูมิภาคสาขาเมืองนครราชสีมา2 (หัวทะเล)</option>
         <option value="PHUTTHAISONG">การไฟฟ้าส่วนภูมิภาคสาขาพุทไธสง</option>
-        <option value="CHUMPHUANG">การไฟฟ้าส่วนภูมิภาคสาขาชุมพวง</option>
+        <option value="CHUMPHUANG" data-qc-hidden="lost">การไฟฟ้าส่วนภูมิภาคสาขาชุมพวง</option>
         <option value="SUNGNOEN">การไฟฟ้าส่วนภูมิภาคสาขาสูงเนิน</option>
-        <option value="NONTHAI">การไฟฟ้าส่วนภูมิภาคสาขาโนนไทย</option>
-        <option value="KANTHARALAK">การไฟฟ้าส่วนภูมิภาคสาขากันทรลักษ์</option>
-        <option value="PRATHAI">การไฟฟ้าส่วนภูมิภาคอำเภอประทาย</option>
+        <option value="NONTHAI" data-qc-hidden="lost">การไฟฟ้าส่วนภูมิภาคสาขาโนนไทย</option>
+        <option value="KANTHARALAK" data-qc-hidden="lost">การไฟฟ้าส่วนภูมิภาคสาขากันทรลักษ์</option>
+        <option value="PRATHAI" data-qc-hidden="lost">การไฟฟ้าส่วนภูมิภาคอำเภอประทาย</option>
         <option value="BUAYAI">การไฟฟ้าส่วนภูมิภาคอำเภอบัวใหญ่</option>
         <option value="NONGBUNMAK">การไฟฟ้าส่วนภูมิภาคอำเภอหนองบุญมาก</option>
+        <!-- won 2570 bids, waiting for their first batch (user 2026-12-29); data-qc-hidden="lost" = not re-won, hidden from the grid -->
+        <option value="PHON" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาพล</option>
+        <option value="CHUMPHAE" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาชุมแพ</option>
+        <option value="KHONKAEN" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคจังหวัดขอนแก่น</option>
+        <option value="NONGRUEA" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาหนองเรือ</option>
+        <option value="BANPHAI" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาบ้านไผ่</option>
+        <option value="YASOTHON" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคจังหวัดยโสธร</option>
+        <option value="AMNATCHAROEN" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคจังหวัดอำนาจเจริญ</option>
+        <option value="PAKTHONGCHAI" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาปักธงชัย</option>
+        <option value="PHIMAI" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาพิมาย</option>
+        <option value="CHOKCHAI" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาโชคชัย</option>
+        <option value="PAKCHONG" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาปากช่อง</option>
+        <option value="CHAKKARAT" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาจักราช</option>
+        <option value="KHONBURI" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาครบุรี</option>
+        <option value="KORAT3" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาเมืองนครราชสีมา 3</option>
+        <option value="NANGRONG" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขานางรอง</option>
+        <option value="SATUEK" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาสตึก</option>
+        <option value="BANKRUAT" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาบ้านกรวด</option>
+        <option value="LAHANSAI" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาละหานทราย</option>
+        <option value="SANGKHA" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาสังขะ</option>
+        <option value="THATUM" data-qc-wait="2570">การไฟฟ้าส่วนภูมิภาคสาขาท่าตูม</option>
       </select>
         </div>
         <button id="loadButton" onclick="loadBatches()" disabled>↻ โหลด Batch ใหม่</button>
@@ -4201,12 +4222,15 @@ body.home-grid5-mode .main-shell .container{max-width:1540px!important;padding-l
 
     var QC_SITE_PROVINCES = [
       ["อุดรธานี", ["UDON"]],
-      ["ขอนแก่น", ["PHUWIANG", "KRANUAN", "NONGSONGHONG", "BANFANG", "MANCHAKHIRI"]],
+      ["ขอนแก่น", ["PHUWIANG", "KRANUAN", "NONGSONGHONG", "BANFANG", "MANCHAKHIRI", "KHONKAEN", "PHON", "CHUMPHAE", "NONGRUEA", "BANPHAI"]],
       ["มหาสารคาม", ["KOSUM"]],
       ["ชัยภูมิ", ["CHAIYAPHUM", "PHUKHIAO", "CHATTURAT", "KAENGKHRO"]],
-      ["นครราชสีมา", ["KORAT2", "CHUMPHUANG", "SUNGNOEN", "NONTHAI", "PRATHAI", "BUAYAI", "NONGBUNMAK"]],
-      ["บุรีรัมย์", ["NONGKI", "PRAKHONCHAI", "PHUTTHAISONG"]],
-      ["ศรีสะเกษ", ["KANTHARALAK"]]
+      ["นครราชสีมา", ["KORAT2", "KORAT3", "CHUMPHUANG", "SUNGNOEN", "NONTHAI", "PRATHAI", "BUAYAI", "NONGBUNMAK", "PAKTHONGCHAI", "PHIMAI", "CHOKCHAI", "PAKCHONG", "CHAKKARAT", "KHONBURI"]],
+      ["บุรีรัมย์", ["NONGKI", "PRAKHONCHAI", "PHUTTHAISONG", "NANGRONG", "SATUEK", "BANKRUAT", "LAHANSAI"]],
+      ["สุรินทร์", ["SANGKHA", "THATUM"]],
+      ["ศรีสะเกษ", ["KANTHARALAK"]],
+      ["ยโสธร", ["YASOTHON"]],
+      ["อำนาจเจริญ", ["AMNATCHAROEN"]]
     ];
 
     function qcSiteLabel(text) {
@@ -4220,7 +4244,7 @@ body.home-grid5-mode .main-shell .container{max-width:1540px!important;padding-l
       const host = document.getElementById("qcSiteGrid");
       const select = document.getElementById("siteSelect");
       if (!host || !select) return;
-      const options = Array.from(select.options).filter((o) => o.value);
+      const options = Array.from(select.options).filter((o) => o.value && !o.dataset.qcHidden);
       const byCode = new Map(options.map((o) => [o.value, o]));
       const groups = QC_SITE_PROVINCES.map(([province, codes]) => [province, codes.filter((c) => byCode.has(c))]);
       const known = new Set(groups.flatMap(([, codes]) => codes));
@@ -4237,7 +4261,7 @@ body.home-grid5-mode .main-shell .container{max-width:1540px!important;padding-l
           return '<button type="button" class="qc-site-card' + (active ? " active" : "") + '" data-site="' + escapeHtml(code) +
             '" title="' + escapeHtml(opt.text) + '" aria-pressed="' + active + '"' + (disabled ? " disabled" : "") +
             ' onclick="chooseQcSite(this.dataset.site)"><span class="qc-site-name">' + escapeHtml(label.name) +
-            '</span><span class="qc-site-type">' + escapeHtml(label.type) + '</span></button>';
+            '</span><span class="qc-site-type">' + escapeHtml(label.type) + (opt.dataset.qcWait ? ' · <b class="qc-site-wait">รอเริ่มงาน ' + escapeHtml(opt.dataset.qcWait) + '</b>' : '') + '</span></button>';
         }).join("") + '</div></section>'
       ).join("");
       const chosen = document.getElementById("qcSiteChosen");
