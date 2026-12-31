@@ -50,6 +50,8 @@ jobs:
           node --check js/system-cost.js
           node --check js/employee-card.js
           node tests/employee-card.cjs
+          node --check js/daily-summary.js
+          node tests/daily-summary.cjs
           node --experimental-strip-types tests/photo-storage-r2.mjs
       - name: Validate migrated calculator
         run: |

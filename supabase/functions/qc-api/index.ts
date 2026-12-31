@@ -220,6 +220,17 @@ Deno.serve(async(req:Request)=>{
       const siteCode=safeSegment(body?.siteCode,"siteCode");
       const {data,error}=await supabase.from("image_batches").select("batch_id,site_code,site_name,raw_date,image_count,ca_count,status,created_at").eq("site_code",siteCode).order("created_at",{ascending:false});if(error)throw error;return json({batches:data||[]});
     }
+    if(action==="daily-summary"){
+      // เมนูสรุปงานรายวัน: batches whose work date (raw_date ddMMyyyy, Buddhist year) is `date` or one of the `days` before it,
+      // so the page can list who sent today and who sent recently but not today.
+      const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(body?.date||""));if(!m)throw new Error("INVALID_DATE");
+      const days=Math.max(0,Math.min(14,Math.floor(Number(body?.days??7))||0));
+      const base=Date.UTC(+m[1],+m[2]-1,+m[3]);const rawDates:string[]=[];
+      for(let i=0;i<=days;i++){const d=new Date(base-i*86400000);rawDates.push(String(d.getUTCDate()).padStart(2,"0")+String(d.getUTCMonth()+1).padStart(2,"0")+String(d.getUTCFullYear()+543));}
+      const {data,error}=await supabase.from("image_batches").select("batch_id,site_code,site_name,raw_date,image_count,ca_count,status,employee_name,uploaded_by_username,created_at").in("raw_date",rawDates).order("created_at",{ascending:true}).limit(10000);
+      if(error)throw error;
+      return new Response(JSON.stringify({date:m[0],raw_dates:rawDates,rows:data||[]}),{status:200,headers:{...corsHeaders,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
+    }
     if(action==="images"){
       const siteCode=safeSegment(body?.siteCode,"siteCode"),rawDate=safeSegment(body?.rawDate,"rawDate"),batchId=safeSegment(body?.batchId,"batchId");const folder=`${siteCode}/${rawDate}/${batchId}`;
       const indexed=await listBatchPhotos(supabase,siteCode,rawDate,batchId);if(indexed)return json({files:indexed});
