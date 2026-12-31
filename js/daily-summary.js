@@ -20,7 +20,7 @@
   ];
   // names the user uses for a few sites
   var SITE_LABELS = { NANGRONG: 'นางรอง-ปะคำ', KORAT3: 'นม.3', MANCHAKHIRI: 'มัญจาคีรี' };
-  var FIELDS = ['total_jobs', 'done_jobs', 'yellow_jobs', 'red_jobs', 'workers', 'sick', 'leave'];
+  var FIELDS = ['total_jobs', 'done_jobs', 'yellow_jobs', 'red_jobs', 'workers', 'sick', 'leave', 'resigned', 'short_staff'];
   var TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   var NOTE_TAGS = ['ฝนตก', 'รถเสีย', 'คนป่วย/ลา', 'ระบบ/แอปมีปัญหา', 'หาบ้านไม่เจอ', 'สุนัขดุ / เข้าบ้านไม่ได้', 'มือถือเสีย'];
 
@@ -52,7 +52,7 @@
     lines.push('ส่งรายงาน ' + T.sent + '/' + T.sites + ' ไซด์');
     lines.push('งานวันนี้ ' + num(T.total_jobs) + ' · ทำได้ ' + num(T.done_jobs) + ' (' + percent(T.done_jobs, T.total_jobs) + '%) · คงเหลือ ' + num(T.left));
     lines.push('🟡 เหลือง ' + num(T.yellow_jobs) + ' · 🔴 แดง ' + num(T.red_jobs));
-    lines.push('👷 คนวิ่งงาน ' + num(T.workers) + ' · ป่วย ' + num(T.sick) + ' · ลา ' + num(T.leave));
+    lines.push('👷 คนวิ่งงาน ' + num(T.workers) + ' · ป่วย ' + num(T.sick) + ' · ลา ' + num(T.leave) + ' · ลาออก ' + num(T.resigned) + ' · ขาด ' + num(T.short_staff));
     STAFF_GROUPS.forEach(function (g) {
       var t = sumReports(g.sites, reports);
       lines.push('', '【' + g.name + '】 ส่ง ' + t.sent + '/' + t.sites + ' · ทำได้ ' + num(t.done_jobs) + '/' + num(t.total_jobs) + ' · แดง ' + num(t.red_jobs));
@@ -186,7 +186,7 @@
   function kpi(label, value, sub, cls) { return '<div class="ds-kpi ' + (cls || '') + '"><span>' + esc(label) + '</span><b>' + value + '</b><small>' + sub + '</small></div>'; }
   function cells(t, extra) {
     return '<td>' + num(t.total_jobs) + '</td><td>' + num(t.done_jobs) + '</td><td>' + num(t.left) + '</td><td>' + num(t.yellow_jobs) + '</td><td>' + num(t.red_jobs) + '</td>' +
-      '<td>' + num(t.workers) + '</td><td>' + num(t.sick) + '</td><td>' + num(t.leave) + '</td><td class="note">' + (extra || '') + '</td>';
+      '<td>' + num(t.workers) + '</td><td>' + num(t.sick) + '</td><td>' + num(t.leave) + '</td><td>' + num(t.resigned) + '</td><td>' + num(t.short_staff) + '</td><td class="note">' + (extra || '') + '</td>';
   }
 
   function renderList() {
@@ -210,27 +210,27 @@
       kpi('ส่งรายงานแล้ว', T.sent, '/ ' + T.sites + ' ไซด์', T.sent === T.sites ? 'g' : '') +
       kpi('ทำได้รวม', num(T.done_jobs), '/ ' + num(T.total_jobs) + ' (' + percent(T.done_jobs, T.total_jobs) + '%)', 'g') +
       kpi('คงเหลือรวม', num(T.left), 'ราย', '') + kpi('งานเหลือง', num(T.yellow_jobs), 'ราย', 'y') + kpi('งานแดง', num(T.red_jobs), 'ราย', 'r') +
-      kpi('คนวิ่งงาน', num(T.workers), 'คน · ป่วย ' + T.sick + ' ลา ' + T.leave, '') + '</div>';
+      kpi('คนวิ่งงาน', num(T.workers), 'คน · ป่วย ' + T.sick + ' ลา ' + T.leave + ' ลาออก ' + T.resigned + ' ขาด ' + T.short_staff, '') + '</div>';
     var keep = function (c) { var r = st.reports[c]; return st.filter === 'all' || (st.filter === 'miss' ? !r : r && (r.red_jobs || r.note)); };
-    h += '<div class="ds-scroll"><table class="ds-t"><thead><tr><th class="nm">ไซด์งาน</th><th>ส่งรายงาน</th><th>งานวันนี้</th><th>ทำได้</th><th>คงเหลือ</th><th>เหลือง</th><th>แดง</th><th>คนวิ่งงาน</th><th>ป่วย</th><th>ลา</th><th class="nm">หมายเหตุ</th></tr></thead><tbody>';
+    h += '<div class="ds-scroll"><table class="ds-t"><thead><tr><th class="nm">ไซด์งาน</th><th>ส่งรายงาน</th><th>งานวันนี้</th><th>ทำได้</th><th>คงเหลือ</th><th>เหลือง</th><th>แดง</th><th>คนวิ่งงาน</th><th>ป่วย</th><th>ลา</th><th>ลาออก</th><th>ขาด</th><th class="nm">หมายเหตุ</th></tr></thead><tbody>';
     var cards = '';
     groups.forEach(function (g) {
       var rows = g.sites.filter(keep); if (!rows.length) return;
       var t = sumReports(g.sites, st.reports);
       cards += mobileGroup(g, rows, t);
-      h += '<tr class="staff"><td colspan="11">สตาฟ ' + esc(g.name) + ' · ' + g.sites.length + ' ไซด์ · ส่งรายงานแล้ว ' + t.sent + '/' + t.sites + '</td></tr>';
+      h += '<tr class="staff"><td colspan="13">สตาฟ ' + esc(g.name) + ' · ' + g.sites.length + ' ไซด์ · ส่งรายงานแล้ว ' + t.sent + '/' + t.sites + '</td></tr>';
       rows.forEach(function (c) {
         var r = st.reports[c], p = st.photos[c];
         if (!r) {
           h += '<tr class="site miss" data-ds="open" data-k="' + esc(c) + '"><td class="nm"><b>' + esc(siteName(c)) + '</b></td><td><span class="ds-pill no">ยังไม่ส่ง</span></td>' +
-            '<td colspan="8" style="text-align:left">' + (p ? 'ระบบเห็นรูปเข้ามาแล้ว ' + num(p.cas) + ' CA จาก ' + p.people + ' คน' : 'ยังไม่มีข้อมูลวันนี้') + '</td><td class="note"></td></tr>';
+            '<td colspan="10" style="text-align:left">' + (p ? 'ระบบเห็นรูปเข้ามาแล้ว ' + num(p.cas) + ' CA จาก ' + p.people + ' คน' : 'ยังไม่มีข้อมูลวันนี้') + '</td><td class="note"></td></tr>';
           return;
         }
         var pc = percent(r.done_jobs, r.total_jobs);
         h += '<tr class="site" data-ds="open" data-k="' + esc(c) + '"><td class="nm"><b>' + esc(siteName(c)) + '</b></td><td><span class="ds-pill ok">ส่งแล้ว ' + esc(bkkTime(r.updated_at)) + '</span></td>' +
           '<td>' + num(r.total_jobs) + '</td><td>' + num(r.done_jobs) + '<span class="ds-prog"><i style="width:' + Math.min(100, pc) + '%"></i></span></td><td>' + num(Math.max(0, r.total_jobs - r.done_jobs)) + '</td>' +
           '<td>' + (r.yellow_jobs ? '<span class="ds-pill y">' + num(r.yellow_jobs) + '</span>' : '-') + '</td><td>' + (r.red_jobs ? '<span class="ds-pill r">' + num(r.red_jobs) + '</span>' : '-') + '</td>' +
-          '<td>' + num(r.workers) + '</td><td>' + (r.sick || '-') + '</td><td>' + (r.leave || '-') + '</td><td class="note">' + esc(r.note) + '</td></tr>';
+          '<td>' + num(r.workers) + '</td><td>' + (r.sick || '-') + '</td><td>' + (r.leave || '-') + '</td><td>' + (r.resigned || '-') + '</td><td>' + (r.short_staff || '-') + '</td><td class="note">' + esc(r.note) + '</td></tr>';
       });
       h += '<tr class="sub"><td class="nm">รวม ' + esc(g.name) + '</td><td>' + t.sent + '/' + t.sites + '</td>' + cells(t) + '</tr>';
     });
@@ -247,7 +247,7 @@
     var left = t.left != null ? t.left : Math.max(0, n(t.total_jobs) - n(t.done_jobs));
     return '<div class="ds-mnums"><span>งาน<b>' + num(t.total_jobs) + '</b></span><span>ทำได้<b>' + num(t.done_jobs) + '</b></span><span>คงเหลือ<b>' + num(left) + '</b></span>' +
       '<span class="y">เหลือง<b>' + num(t.yellow_jobs) + '</b></span><span class="r">แดง<b>' + num(t.red_jobs) + '</b></span><span>คนวิ่ง<b>' + num(t.workers) + '</b></span></div>' +
-      (n(t.sick) || n(t.leave) ? '<div class="ds-mleave">ป่วย ' + num(t.sick) + ' · ลา ' + num(t.leave) + ' คน</div>' : '');
+      (n(t.sick) || n(t.leave) || n(t.resigned) || n(t.short_staff) ? '<div class="ds-mleave">ป่วย ' + num(t.sick) + ' · ลา ' + num(t.leave) + ' · ลาออก ' + num(t.resigned) + ' · ขาด ' + num(t.short_staff) + ' คน</div>' : '');
   }
   function mobileGroup(g, rows, t) {
     var h = '<div class="ds-mstaff">สตาฟ ' + esc(g.name) + '<span>ส่ง ' + t.sent + '/' + t.sites + '</span></div>';
@@ -286,6 +286,7 @@
       field('yellow_jobs', 4, 'งานเหลือง (ราย)', '', 'yel') +
       field('red_jobs', 4, 'งานแดง (ราย)', '', 'red') +
       field('sick', 6, 'ป่วย (คน)', '') + field('leave', 6, 'ลา (คน)', '') +
+      field('resigned', 6, 'พนักงานลาออก (คน)', '') + field('short_staff', 6, 'พนักงานขาด (คน)', 'จำนวนคนที่ยังไม่ครบตามที่ต้องมี') +
       '<div class="ds-f ds-wide"><label for="ds_note"><em>7</em>หมายเหตุ / ปัญหาที่ทำให้งานล่าช้า</label><textarea id="ds_note" data-f="note" maxlength="1000" placeholder="เช่น ฝนตกหนักช่วงบ่าย ออกงานไม่ได้ 2 ชม."></textarea>' +
       '<div class="ds-tags">' + NOTE_TAGS.map(function (t) { return '<button type="button" data-ds="tag">' + esc(t) + '</button>'; }).join('') + '</div></div></div>' +
       '<div class="ds-bar ds-actions" style="margin:14px 0 0">' +
@@ -315,7 +316,7 @@
     var pct = document.getElementById('dsPct'); if (pct) pct.textContent = percent(d, t) + '%';
     var v = function (k) { return num((document.getElementById('ds_' + k) || {}).value); };
     var mini = document.getElementById('dsMini');
-    if (mini) mini.innerHTML = [['คงเหลือ', filled ? num(Math.max(0, t - d)) : '-'], ['งานเหลือง', v('yellow_jobs')], ['งานแดง', v('red_jobs')], ['คนวิ่งงาน', v('workers') + ' คน'], ['ป่วย / ลา', v('sick') + ' / ' + v('leave') + ' คน']]
+    if (mini) mini.innerHTML = [['คงเหลือ', filled ? num(Math.max(0, t - d)) : '-'], ['งานเหลือง', v('yellow_jobs')], ['งานแดง', v('red_jobs')], ['คนวิ่งงาน', v('workers') + ' คน'], ['ป่วย / ลา', v('sick') + ' / ' + v('leave') + ' คน'], ['ลาออก / ขาด', v('resigned') + ' / ' + v('short_staff') + ' คน']]
       .map(function (x) { return '<div><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('');
   }
 
