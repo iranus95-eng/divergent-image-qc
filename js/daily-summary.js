@@ -310,11 +310,12 @@
   }
   function calc() {
     var t = n((document.getElementById('ds_total_jobs') || {}).value), d = n((document.getElementById('ds_done_jobs') || {}).value);
-    var left = document.getElementById('ds_left'); if (left) left.value = t ? Math.max(0, t - d) : '';
+    var totalBox = document.getElementById('ds_total_jobs'), filled = totalBox && totalBox.value.trim() !== '';
+    var left = document.getElementById('ds_left'); if (left) left.value = filled ? Math.max(0, t - d) : '';
     var pct = document.getElementById('dsPct'); if (pct) pct.textContent = percent(d, t) + '%';
     var v = function (k) { return num((document.getElementById('ds_' + k) || {}).value); };
     var mini = document.getElementById('dsMini');
-    if (mini) mini.innerHTML = [['คงเหลือ', t ? num(Math.max(0, t - d)) : '-'], ['งานเหลือง', v('yellow_jobs')], ['งานแดง', v('red_jobs')], ['คนวิ่งงาน', v('workers') + ' คน'], ['ป่วย / ลา', v('sick') + ' / ' + v('leave') + ' คน']]
+    if (mini) mini.innerHTML = [['คงเหลือ', filled ? num(Math.max(0, t - d)) : '-'], ['งานเหลือง', v('yellow_jobs')], ['งานแดง', v('red_jobs')], ['คนวิ่งงาน', v('workers') + ' คน'], ['ป่วย / ลา', v('sick') + ' / ' + v('leave') + ' คน']]
       .map(function (x) { return '<div><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('');
   }
 
@@ -361,7 +362,7 @@
     e.preventDefault();
     if (st.saving) return;
     var v = formValues();
-    if (!v.total_jobs) { alert('กรุณากรอกช่อง 1 งานของวันนี้'); document.getElementById('ds_total_jobs').focus(); return; }
+    if (document.getElementById('ds_total_jobs').value.trim() === '') { alert('กรุณากรอกช่อง 1 งานของวันนี้ (ถ้าวันนี้ไม่มีงานให้ใส่ 0)'); document.getElementById('ds_total_jobs').focus(); return; }
     if (v.done_jobs > v.total_jobs && !confirm('ทำได้ (' + v.done_jobs + ') มากกว่างานของวันนี้ (' + v.total_jobs + ') บันทึกต่อไหม?')) return;
     st.saving = true; st.err = ''; render(); setForm(v, false);
     try {
