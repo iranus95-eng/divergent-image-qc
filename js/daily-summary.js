@@ -1,9 +1,12 @@
 /* สรุปงานรายวัน (2026-12-31)
- * Every evening the staff fill one report per site: 1 งานของวันนี้, 2 ทำได้, 3 คงเหลือ (= 1 − 2), 4 งานเหลือง / งานแดง,
- * 5 คนวิ่งงาน, 6 ป่วย / ลา, 7 หมายเหตุ. The first page lists every site as a row, grouped by the staff who looks after it,
- * with a total row per staff and for all sites (8). Clicking a row opens that site's form: saved reports are locked
- * until "แก้ไข"; every save is kept in a history list. "ทำได้" and "คนวิ่งงาน" are pre-filled from the photos sent
- * for that work date. Data: edge function daily-report-api (tables daily_site_reports, daily_site_report_log).
+ * One report per site per day, filled by the staff. Carry-forward (from 2027-01-01): 1 ยอดยกมา (= คงเหลือ of the site's
+ * previous report) + 2 งานเข้าใหม่ − 3 ทำได้ − จ่ายแล้ว (worked out) = 4 คงเหลือจริง (typed by the staff after taking out the
+ * customers who already paid). Each day's new jobs are a lot; done + paid come off the oldest lots first, which gives the
+ * age of what is left: day 1–4 ปกติ, 5–7 เหลือง, more than 7 แดง (fine; SITE_RULES for sites with another limit).
+ * งานเหลือง / งานแดง are filled from that age and the staff may change them. Then คนวิ่งงาน, ป่วย / ลา / ลาออก / ขาด, หมายเหตุ.
+ * Reports saved on 2026-12-31 have only งานของวันนี้ (total_jobs) / ทำได้: they count as new jobs of that day.
+ * The first page lists every site grouped by its staff with staff and grand totals; a row opens the site's form, locked
+ * after saving until "แก้ไข", with a history of saves. Data: edge function daily-report-api (daily_site_reports, _log).
  * Menu: the main admin, role=admin users and the 5 staff (STAFF_GROUPS usernames).
  */
 (function () {
@@ -20,7 +23,14 @@
   ];
   // names the user uses for a few sites
   var SITE_LABELS = { NANGRONG: 'นางรอง-ปะคำ', KORAT3: 'นม.3', MANCHAKHIRI: 'มัญจาคีรี' };
-  var FIELDS = ['total_jobs', 'done_jobs', 'yellow_jobs', 'red_jobs', 'workers', 'sick', 'leave', 'resigned', 'short_staff'];
+  // numbers the staff type in the form (yellow/red are filled by the system from the age of the jobs, staff may change them)
+  var FIELDS = ['new_jobs', 'done_jobs', 'remaining', 'yellow_jobs', 'red_jobs', 'workers', 'sick', 'leave', 'resigned', 'short_staff'];
+  var PEOPLE = ['workers', 'sick', 'leave', 'resigned', 'short_staff'];
+  // age of a job (day it came out = day 1): 1–4 ปกติ, 5–7 เหลือง, more than 7 แดง (fine). Same rule for every site (user 2026-12-31).
+  var DEFAULT_RULE = { yellowFrom: 5, redFrom: 8 };
+  // sites with another limit go here, e.g. { AMNATCHAROEN: { yellowFrom: 5, redFrom: 13 } } (= แดงเมื่อเกิน 12 วัน)
+  var SITE_RULES = {};
+  function ruleOf(code) { return SITE_RULES[code] || DEFAULT_RULE; }
   var TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   var NOTE_TAGS = ['ฝนตก', 'รถเสีย', 'คนป่วย/ลา', 'ระบบ/แอปมีปัญหา', 'หาบ้านไม่เจอ', 'สุนัขดุ / เข้าบ้านไม่ได้', 'มือถือเสีย'];
 
@@ -28,49 +38,101 @@
   function n(v) { return Number(v) || 0; }
   function num(v) { return n(v).toLocaleString('en-US'); }
   function bangkokToday(now) { return new Date((now == null ? Date.now() : now) + 7 * 3600 * 1000).toISOString().slice(0, 10); }
-  function addDays(iso, d) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso); return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]) + d * 86400000).toISOString().slice(0, 10); }
+  function dayNo(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000 : NaN; }
+  function addDays(iso, d) { return new Date((dayNo(iso) + d) * 86400000).toISOString().slice(0, 10); }
   function thDate(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? (+m[3]) + ' ' + TH_MONTHS[+m[2] - 1] + ' ' + String(+m[1] + 543).slice(-2) : ''; }
   function bkkTime(ts) { var t = Date.parse(ts); return isNaN(t) ? '' : new Date(t + 7 * 3600 * 1000).toISOString().slice(11, 16); }
   function shortSite(name) { return String(name || '').replace(/^การไฟฟ้าส่วนภูมิภาค/, '').replace(/^(สาขา|อำเภอ|จังหวัด)/, '').trim(); }
   function staffOf(code) { for (var i = 0; i < STAFF_GROUPS.length; i++) if (STAFF_GROUPS[i].sites.indexOf(code) >= 0) return STAFF_GROUPS[i].name; return ''; }
   function isStaffUser(username) { var u = String(username || '').toLowerCase(); return STAFF_GROUPS.some(function (g) { return g.user === u; }); }
-  // totals of the reports of these site codes (sites without a report count 0)
-  function sumReports(codes, reports) {
+  function percent(done, total) { return total ? Math.round(done / total * 100) : 0; }
+
+  // ---- carry-forward ledger: each day's new jobs are one lot; what was done or paid comes off the oldest lots first
+  function ageOf(lotDate, date) { return dayNo(date) - dayNo(lotDate) + 1; }
+  function bucket(age, rule) { rule = rule || DEFAULT_RULE; return age >= rule.redFrom ? 'r' : age >= rule.yellowFrom ? 'y' : 'n'; }
+  function lotSum(lots) { return lots.reduce(function (s, l) { return s + l.q; }, 0); }
+  // remaining at the end of a saved report (reports from before 2027-01-01 had only งานของวันนี้ / ทำได้)
+  function remainingOf(r) { return r.remaining != null ? n(r.remaining) : Math.max(0, n(r.total_jobs) - n(r.done_jobs)); }
+  // one day: add the new lot, then take (lots − remaining) off the oldest lots. Returns the new lots and what came off each.
+  function applyDay(lots, date, newJobs, remaining) {
+    var out = lots.map(function (l) { return { d: l.d, in: l.in, before: l.q, q: l.q, cut: 0 }; });
+    if (newJobs > 0) out.push({ d: date, in: newJobs, before: 0, q: newJobs, cut: 0, isNew: true });
+    var take = lotSum(out) - remaining;
+    if (take < 0) { out.push({ d: date, in: -take, before: 0, q: -take, cut: 0, extra: true }); take = 0; }
+    for (var i = 0; i < out.length && take > 0; i++) { var c = Math.min(out[i].q, take); out[i].q -= c; out[i].cut = c; take -= c; }
+    return out;
+  }
+  function keepLots(lots) { return lots.filter(function (l) { return l.q > 0; }).map(function (l) { return { d: l.d, in: l.in, q: l.q }; }); }
+  // hist: one site's saved reports (any order). Returns the state just before `date`'s report and that report (or null).
+  function siteLedger(hist, date) {
+    var rows = (hist || []).filter(function (r) { return r.report_date <= date; }).sort(function (a, b) { return a.report_date < b.report_date ? -1 : 1; });
+    var lots = [], prev = null, today = null;
+    rows.forEach(function (r) {
+      if (r.report_date === date) { today = r; return; }
+      var nj = r.new_jobs != null ? n(r.new_jobs) : Math.max(0, n(r.total_jobs) - lotSum(lots));
+      lots = keepLots(applyDay(lots, r.report_date, nj, remainingOf(r)));
+      prev = r;
+    });
+    return { lots: lots, carried: lotSum(lots), prevDate: prev ? prev.report_date : '', today: today };
+  }
+  function aging(lots, date, rule) {
+    var a = { n: 0, y: 0, r: 0, soon: 0 }; rule = rule || DEFAULT_RULE;
+    lots.forEach(function (l) { if (l.q <= 0) return; var g = ageOf(l.d, date); a[bucket(g, rule)] += l.q; if (g === rule.redFrom - 1) a.soon += l.q; });
+    return a;
+  }
+  // one row of the summary for a site on `date` (sent or not)
+  function siteRow(hist, date, rule) {
+    var L = siteLedger(hist, date), r = L.today, row = { sent: !!r, r: r, carried: L.carried, prevDate: L.prevDate };
+    if (r) {
+      var nj = r.new_jobs != null ? n(r.new_jobs) : Math.max(0, n(r.total_jobs) - L.carried);
+      var rem = remainingOf(r), after = applyDay(L.lots, date, nj, rem), ag = aging(after, date, rule);
+      row.new_jobs = nj; row.done_jobs = n(r.done_jobs); row.remaining = rem;
+      row.paid = r.paid != null && r.remaining != null ? n(r.paid) : Math.max(0, L.carried + nj - n(r.done_jobs) - rem);
+      row.yellow = n(r.yellow_jobs); row.red = n(r.red_jobs); row.normal = Math.max(0, rem - row.yellow - row.red); row.soon = ag.soon;
+      PEOPLE.forEach(function (k) { row[k] = n(r[k]); }); row.note = r.note || '';
+    } else {
+      var a0 = aging(L.lots, date, rule);
+      row.new_jobs = 0; row.done_jobs = 0; row.paid = 0; row.remaining = L.carried;
+      row.normal = a0.n; row.yellow = a0.y; row.red = a0.r; row.soon = a0.soon;
+      PEOPLE.forEach(function (k) { row[k] = 0; }); row.note = '';
+    }
+    return row;
+  }
+  var SUM_KEYS = ['carried', 'new_jobs', 'done_jobs', 'paid', 'remaining', 'normal', 'yellow', 'red', 'soon'].concat(PEOPLE);
+  function sumRows(codes, rows) {
     var t = { sites: codes.length, sent: 0 };
-    FIELDS.forEach(function (k) { t[k] = 0; });
-    codes.forEach(function (c) { var r = reports[c]; if (!r) return; t.sent++; FIELDS.forEach(function (k) { t[k] += n(r[k]); }); });
-    t.left = Math.max(0, t.total_jobs - t.done_jobs);
+    SUM_KEYS.forEach(function (k) { t[k] = 0; });
+    codes.forEach(function (c) { var r = rows[c]; if (!r) return; if (r.sent) t.sent++; SUM_KEYS.forEach(function (k) { t[k] += n(r[k]); }); });
     return t;
   }
-  function percent(done, total) { return total ? Math.round(done / total * 100) : 0; }
   // text to paste in a LINE group
-  function lineText(date, reports, label, asOf) {
+  function lineText(date, rows, label, asOf) {
     var all = [], lines = [];
     STAFF_GROUPS.forEach(function (g) { all = all.concat(g.sites); });
-    var T = sumReports(all, reports);
+    var T = sumRows(all, rows);
     lines.push('📋 สรุปงานประจำวันที่ ' + thDate(date) + (asOf ? ' (ข้อมูล ณ ' + asOf + ' น.)' : ''));
     lines.push('ส่งรายงาน ' + T.sent + '/' + T.sites + ' ไซด์');
-    lines.push('งานวันนี้ ' + num(T.total_jobs) + ' · ทำได้ ' + num(T.done_jobs) + ' (' + percent(T.done_jobs, T.total_jobs) + '%) · คงเหลือ ' + num(T.left));
-    lines.push('🟡 เหลือง ' + num(T.yellow_jobs) + ' · 🔴 แดง ' + num(T.red_jobs));
+    lines.push('ยกมา ' + num(T.carried) + ' · เข้าใหม่ ' + num(T.new_jobs) + ' · ทำได้ ' + num(T.done_jobs) + ' · จ่ายแล้ว ' + num(T.paid) + ' · คงเหลือ ' + num(T.remaining));
+    lines.push('🟢 ปกติ ' + num(T.normal) + ' · 🟡 เหลือง ' + num(T.yellow) + ' · 🔴 แดง ' + num(T.red) + ' · ⏰ จะแดงพรุ่งนี้ ' + num(T.soon));
     lines.push('👷 คนวิ่งงาน ' + num(T.workers) + ' · ป่วย ' + num(T.sick) + ' · ลา ' + num(T.leave) + ' · ลาออก ' + num(T.resigned) + ' · ขาด ' + num(T.short_staff));
     STAFF_GROUPS.forEach(function (g) {
-      var t = sumReports(g.sites, reports);
-      lines.push('', '【' + g.name + '】 ส่ง ' + t.sent + '/' + t.sites + ' · ทำได้ ' + num(t.done_jobs) + '/' + num(t.total_jobs) + ' · แดง ' + num(t.red_jobs));
-      g.sites.forEach(function (c) { var r = reports[c]; if (r && r.note) lines.push('⚠ ' + label(c) + ': ' + r.note); });
-      var miss = g.sites.filter(function (c) { return !reports[c]; });
+      var t = sumRows(g.sites, rows);
+      lines.push('', '【' + g.name + '】 ส่ง ' + t.sent + '/' + t.sites + ' · ทำได้ ' + num(t.done_jobs) + ' · คงเหลือ ' + num(t.remaining) + ' · แดง ' + num(t.red) + (t.soon ? ' · จะแดงพรุ่งนี้ ' + num(t.soon) : ''));
+      g.sites.forEach(function (c) { var r = rows[c]; if (r && r.note) lines.push('⚠ ' + label(c) + ': ' + r.note); });
+      var miss = g.sites.filter(function (c) { return !(rows[c] && rows[c].sent); });
       if (miss.length) lines.push('❌ ยังไม่ส่ง: ' + miss.map(label).join(', '));
     });
     return lines.join('\n');
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { STAFF_GROUPS: STAFF_GROUPS, FIELDS: FIELDS, bangkokToday: bangkokToday, addDays: addDays, thDate: thDate, bkkTime: bkkTime, shortSite: shortSite, staffOf: staffOf, isStaffUser: isStaffUser, sumReports: sumReports, percent: percent, lineText: lineText };
+    module.exports = { STAFF_GROUPS: STAFF_GROUPS, FIELDS: FIELDS, bangkokToday: bangkokToday, addDays: addDays, thDate: thDate, bkkTime: bkkTime, shortSite: shortSite, staffOf: staffOf, isStaffUser: isStaffUser, percent: percent, ageOf: ageOf, bucket: bucket, ruleOf: ruleOf, applyDay: applyDay, siteLedger: siteLedger, aging: aging, siteRow: siteRow, sumRows: sumRows, lineText: lineText };
     return;
   }
 
   // ---------------------------------------------------------------- page
   var API = 'https://neauzvqroaszvqffahkv.functions.supabase.co/daily-report-api';
-  var st = { date: '', view: 'list', site: '', editing: false, reports: {}, logs: {}, photos: {}, me: null, loaded: false, loading: false, saving: false, err: '', filter: 'all', staff: '', loadedAt: 0 };
+  var st = { date: '', view: 'list', site: '', editing: false, reports: {}, hist: {}, logs: {}, photos: {}, me: null, loaded: false, loading: false, saving: false, err: '', filter: 'all', staff: '', loadedAt: 0 };
   var timer = 0;
 
   function siteName(code) {
@@ -121,7 +183,7 @@
       '.ds-prog{display:inline-block;width:56px;height:7px;border-radius:9px;background:#eee;vertical-align:middle;margin-left:6px;overflow:hidden}.ds-prog i{display:block;height:100%;background:#1e8449}',
       '.ds-err{background:#fde8e6;color:#922;border-radius:10px;padding:10px 12px;margin-bottom:10px}',
       '.ds-note{color:#7b6a93;font-size:13px;margin-top:10px}',
-      '.ds-form{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}',
+      '.ds-form{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(250px,1fr);gap:16px}',
       '.ds-card{background:#fff;border:1px solid #eadff8;border-radius:16px;padding:18px}',
       '.ds-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}',
       '.ds-f label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}.ds-f label em{font-style:normal;color:#6531b4;margin-right:4px}',
@@ -159,8 +221,15 @@
       '.ds-actions{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;background:#fff;margin:14px -13px -13px!important;padding:10px 13px;border-top:1px solid #eadff8;border-radius:0 0 16px 16px;box-shadow:0 -6px 16px rgba(53,26,85,.08)}',
       '.ds-actions .ds-btn{flex:1 1 auto!important;height:50px!important;min-height:50px!important;font-size:16px}.ds-actions span{width:100%;text-align:center}',
       '.ds-big{font-size:34px}',
+      '.ds-lots th:nth-child(2),.ds-lots td:nth-child(2),.ds-lots th:nth-child(3),.ds-lots td:nth-child(3){display:none}',
       '}',
-      '.ds-t td{vertical-align:middle}'
+      '.ds-t td{vertical-align:middle}',
+      '.ds-flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr auto 1fr;gap:6px;align-items:start}.ds-flow>i{font-style:normal;font-size:22px;font-weight:800;color:#9b86b8;align-self:center;padding-top:8px}',
+      '#dailySummaryWorkspace .ds-f.paid input{background:#e7f6ec!important;color:#1d7a3f;border-color:#9fd3b0!important}',
+      '.ds-eq{background:#f7f3fc;border-radius:10px;padding:9px 12px;font-size:14px;margin-top:10px}.ds-ok{color:#1d7a3f}.ds-bad{color:#b3261e;font-weight:700}',
+      '.ds-lots td.nm:last-child{white-space:normal;min-width:150px}.ds-lots .ds-t th,.ds-lots .ds-t td{padding:6px 8px}.ds-lots{margin-top:10px;overflow-x:auto}.ds-lots .ds-t{border:1px solid #eadff8;border-radius:12px}.ds-lots .hint{font-size:12px;color:#7b6a93;margin-top:4px}',
+      '.ds-paid{color:#1d7a3f}.ds-t th small{font-weight:400;color:#8a7aa3}',
+      '@media(max-width:1250px){.ds-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.ds-flow>i{display:none}}'
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -184,9 +253,18 @@
       '<div class="workspace-badge">' + esc(thDate(st.date)) + '</div></div>';
   }
   function kpi(label, value, sub, cls) { return '<div class="ds-kpi ' + (cls || '') + '"><span>' + esc(label) + '</span><b>' + value + '</b><small>' + sub + '</small></div>'; }
+  function pill(v, cls) { return v ? '<span class="ds-pill ' + cls + '">' + num(v) + '</span>' : '-'; }
+  function people(t) { return [t.sick, t.leave, t.resigned, t.short_staff].map(function (v) { return n(v) || '-'; }).join(' / '); }
+  // the columns after ไซด์ / ส่งรายงาน (same for a site, a staff total and the grand total)
   function cells(t, extra) {
-    return '<td>' + num(t.total_jobs) + '</td><td>' + num(t.done_jobs) + '</td><td>' + num(t.left) + '</td><td>' + num(t.yellow_jobs) + '</td><td>' + num(t.red_jobs) + '</td>' +
-      '<td>' + num(t.workers) + '</td><td>' + num(t.sick) + '</td><td>' + num(t.leave) + '</td><td>' + num(t.resigned) + '</td><td>' + num(t.short_staff) + '</td><td class="note">' + (extra || '') + '</td>';
+    return '<td>' + num(t.carried) + '</td><td>' + num(t.new_jobs) + '</td><td>' + num(t.done_jobs) + '</td><td class="ds-paid">' + num(t.paid) + '</td><td><b>' + num(t.remaining) + '</b></td>' +
+      '<td>' + num(t.normal) + '</td><td>' + pill(t.yellow, 'y') + '</td><td>' + pill(t.red, 'r') + '</td><td>' + pill(t.soon, 'r') + '</td>' +
+      '<td>' + num(t.workers) + '</td><td>' + people(t) + '</td><td class="note">' + (extra || '') + '</td>';
+  }
+  function computeRows() {
+    var rows = {};
+    STAFF_GROUPS.forEach(function (g) { g.sites.forEach(function (c) { rows[c] = siteRow(st.hist[c], st.date, ruleOf(c)); }); });
+    return rows;
   }
 
   function renderList() {
@@ -196,79 +274,78 @@
       '<input type="date" data-ds="date" value="' + esc(st.date) + '" max="' + esc(bangkokToday()) + '" aria-label="วันที่">' +
       '<button class="ds-btn" data-ds="next" title="วันถัดไป"' + (isToday ? ' disabled' : '') + '>▶</button>' +
       (isToday ? '' : '<button class="ds-btn" data-ds="today">วันนี้</button>') +
-      '<select data-ds="filter" aria-label="กรอง"><option value="all">ทุกไซด์</option><option value="miss">ยังไม่ส่งรายงาน</option><option value="prob">มีงานแดง / มีหมายเหตุ</option></select>' +
+      '<select data-ds="filter" aria-label="กรอง"><option value="all">ทุกไซด์</option><option value="miss">ยังไม่ส่งรายงาน</option><option value="prob">มีงานแดง / จะแดง / มีหมายเหตุ</option></select>' +
       '<select data-ds="staff" aria-label="สตาฟ"><option value="">สตาฟทุกคน</option>' + STAFF_GROUPS.map(function (g) { return '<option>' + esc(g.name) + '</option>'; }).join('') + '</select>' +
       '<button class="ds-btn" data-ds="reload">↻ รีเฟรช</button>' +
       '<button class="ds-btn pri" data-ds="copy"' + (st.loaded ? '' : ' disabled') + '>📋 คัดลอกสรุปส่ง LINE</button>' +
       '<span class="ds-asof">' + (st.loading ? 'กำลังโหลด…' : st.loadedAt ? 'ข้อมูล ณ ' + bkkTime(new Date(st.loadedAt).toISOString()) + ' น.' : '') + '</span></div>';
     if (st.err) h += '<div class="ds-err">' + esc(st.err) + '</div>';
     if (!st.loaded) return h + (st.err ? '' : '<div class="ds-note">กำลังโหลดข้อมูล…</div>');
+    var rows = computeRows();
     var groups = STAFF_GROUPS.filter(function (g) { return !st.staff || g.name === st.staff; });
     var allCodes = []; groups.forEach(function (g) { allCodes = allCodes.concat(g.sites); });
-    var T = sumReports(allCodes, st.reports);
+    var T = sumRows(allCodes, rows);
     h += '<div class="ds-kpis">' +
       kpi('ส่งรายงานแล้ว', T.sent, '/ ' + T.sites + ' ไซด์', T.sent === T.sites ? 'g' : '') +
-      kpi('ทำได้รวม', num(T.done_jobs), '/ ' + num(T.total_jobs) + ' (' + percent(T.done_jobs, T.total_jobs) + '%)', 'g') +
-      kpi('คงเหลือรวม', num(T.left), 'ราย', '') + kpi('งานเหลือง', num(T.yellow_jobs), 'ราย', 'y') + kpi('งานแดง', num(T.red_jobs), 'ราย', 'r') +
+      kpi('ทำได้วันนี้', num(T.done_jobs), 'ราย · จ่ายแล้ว ' + num(T.paid), 'g') +
+      kpi('คงเหลือรวม', num(T.remaining), 'ยกมา ' + num(T.carried) + ' + ใหม่ ' + num(T.new_jobs), '') +
+      kpi('งานเหลือง', num(T.yellow), 'ราย (5–7 วัน)', 'y') + kpi('งานแดง', num(T.red), 'ราย (เกิน 7 วัน)', 'r') +
+      kpi('จะแดงพรุ่งนี้', num(T.soon), 'ราย ต้องเคลียร์วันนี้', 'r') +
       kpi('คนวิ่งงาน', num(T.workers), 'คน · ป่วย ' + T.sick + ' ลา ' + T.leave + ' ลาออก ' + T.resigned + ' ขาด ' + T.short_staff, '') + '</div>';
-    var keep = function (c) { var r = st.reports[c]; return st.filter === 'all' || (st.filter === 'miss' ? !r : r && (r.red_jobs || r.note)); };
-    h += '<div class="ds-scroll"><table class="ds-t"><thead><tr><th class="nm">ไซด์งาน</th><th>ส่งรายงาน</th><th>งานวันนี้</th><th>ทำได้</th><th>คงเหลือ</th><th>เหลือง</th><th>แดง</th><th>คนวิ่งงาน</th><th>ป่วย</th><th>ลา</th><th>ลาออก</th><th>ขาด</th><th class="nm">หมายเหตุ</th></tr></thead><tbody>';
+    var keep = function (c) { var r = rows[c]; return st.filter === 'all' || (st.filter === 'miss' ? !r.sent : (r.red || r.soon || r.note)); };
+    h += '<div class="ds-scroll"><table class="ds-t"><thead><tr><th class="nm">ไซด์งาน</th><th>ส่งรายงาน</th><th>ยกมา</th><th>เข้าใหม่</th><th>ทำได้</th><th>จ่ายแล้ว</th><th>คงเหลือ</th>' +
+      '<th>ปกติ<br><small>1–4 วัน</small></th><th>เหลือง<br><small>5–7 วัน</small></th><th>แดง<br><small>เกิน 7 วัน</small></th><th>จะแดง<br><small>พรุ่งนี้</small></th><th>คนวิ่งงาน</th><th>ป่วย/ลา/<br>ลาออก/ขาด</th><th class="nm">หมายเหตุ</th></tr></thead><tbody>';
     var cards = '';
     groups.forEach(function (g) {
-      var rows = g.sites.filter(keep); if (!rows.length) return;
-      var t = sumReports(g.sites, st.reports);
-      cards += mobileGroup(g, rows, t);
-      h += '<tr class="staff"><td colspan="13">สตาฟ ' + esc(g.name) + ' · ' + g.sites.length + ' ไซด์ · ส่งรายงานแล้ว ' + t.sent + '/' + t.sites + '</td></tr>';
-      rows.forEach(function (c) {
-        var r = st.reports[c], p = st.photos[c];
-        if (!r) {
-          h += '<tr class="site miss" data-ds="open" data-k="' + esc(c) + '"><td class="nm"><b>' + esc(siteName(c)) + '</b></td><td><span class="ds-pill no">ยังไม่ส่ง</span></td>' +
-            '<td colspan="10" style="text-align:left">' + (p ? 'ระบบเห็นรูปเข้ามาแล้ว ' + num(p.cas) + ' CA จาก ' + p.people + ' คน' : 'ยังไม่มีข้อมูลวันนี้') + '</td><td class="note"></td></tr>';
-          return;
-        }
-        var pc = percent(r.done_jobs, r.total_jobs);
-        h += '<tr class="site" data-ds="open" data-k="' + esc(c) + '"><td class="nm"><b>' + esc(siteName(c)) + '</b></td><td><span class="ds-pill ok">ส่งแล้ว ' + esc(bkkTime(r.updated_at)) + '</span></td>' +
-          '<td>' + num(r.total_jobs) + '</td><td>' + num(r.done_jobs) + '<span class="ds-prog"><i style="width:' + Math.min(100, pc) + '%"></i></span></td><td>' + num(Math.max(0, r.total_jobs - r.done_jobs)) + '</td>' +
-          '<td>' + (r.yellow_jobs ? '<span class="ds-pill y">' + num(r.yellow_jobs) + '</span>' : '-') + '</td><td>' + (r.red_jobs ? '<span class="ds-pill r">' + num(r.red_jobs) + '</span>' : '-') + '</td>' +
-          '<td>' + num(r.workers) + '</td><td>' + (r.sick || '-') + '</td><td>' + (r.leave || '-') + '</td><td>' + (r.resigned || '-') + '</td><td>' + (r.short_staff || '-') + '</td><td class="note">' + esc(r.note) + '</td></tr>';
+      var list = g.sites.filter(keep); if (!list.length) return;
+      var t = sumRows(g.sites, rows);
+      cards += mobileGroup(g, list, rows, t);
+      h += '<tr class="staff"><td colspan="14">สตาฟ ' + esc(g.name) + ' · ' + g.sites.length + ' ไซด์ · ส่งรายงานแล้ว ' + t.sent + '/' + t.sites + '</td></tr>';
+      list.forEach(function (c) {
+        var r = rows[c], p = st.photos[c];
+        var status = r.sent ? '<span class="ds-pill ok">ส่งแล้ว ' + esc(bkkTime(r.r.updated_at)) + '</span>'
+          : '<span class="ds-pill no" title="' + esc(p ? 'ระบบเห็นรูปเข้ามาแล้ว ' + num(p.cas) + ' CA จาก ' + p.people + ' คน' : 'ยังไม่มีรูปวันนี้') + '">ยังไม่ส่ง' + (p ? ' · รูป ' + num(p.cas) : '') + '</span>';
+        h += '<tr class="site' + (r.sent ? '' : ' miss') + '" data-ds="open" data-k="' + esc(c) + '"><td class="nm"><b>' + esc(siteName(c)) + '</b></td><td>' + status + '</td>' + cells(r, esc(r.note)) + '</tr>';
       });
       h += '<tr class="sub"><td class="nm">รวม ' + esc(g.name) + '</td><td>' + t.sent + '/' + t.sites + '</td>' + cells(t) + '</tr>';
     });
-    var notes = allCodes.filter(function (c) { return st.reports[c] && st.reports[c].note; }).length;
+    var notes = allCodes.filter(function (c) { return rows[c].note; }).length;
     h += '<tr class="sum"><td class="nm">รวม' + (st.staff ? ' ' + esc(st.staff) : 'ทุกไซด์') + '</td><td>' + T.sent + '/' + T.sites + '</td>' + cells(T, '<span style="color:#fff">มีหมายเหตุ ' + notes + ' ไซด์</span>') + '</tr>';
     h += '</tbody></table></div>';
     h += '<div class="ds-cards">' + cards + '<div class="ds-mtotal"><b>รวม' + (st.staff ? ' ' + esc(st.staff) : 'ทุกไซด์') + ' · ส่ง ' + T.sent + '/' + T.sites + '</b>' + mobileNums(T) + '</div></div>';
-    h += '<div class="ds-note">แถวสีม่วงอ่อน = รวมของสตาฟแต่ละคน · แถวสีเข้มล่างสุด = รวมทุกไซด์ · ไซด์ที่ยังไม่ส่ง ระบบบอกจำนวนรูปที่พนักงานส่งเข้ามาแล้วให้ดูก่อน</div>';
+    h += '<div class="ds-note">ยกมา = คงเหลือของวันที่ส่งรายงานล่าสุด · จ่ายแล้ว = ยกมา + เข้าใหม่ − ทำได้ − คงเหลือ · อายุงานนับวันที่งานออกเป็นวันที่ 1 และถือว่างานเก่าถูกทำหรือจ่ายก่อน (ค่าประมาณ) · ' +
+      'ไซด์ที่ยังไม่ส่ง ใช้ยอดยกมาเป็นคงเหลือไปก่อน · แถวสีม่วงอ่อน = รวมของสตาฟ · แถวสีเข้ม = รวมทุกไซด์</div>';
     return h;
   }
 
   // phone layout: one card per site instead of the wide table
   function mobileNums(t) {
-    var left = t.left != null ? t.left : Math.max(0, n(t.total_jobs) - n(t.done_jobs));
-    return '<div class="ds-mnums"><span>งาน<b>' + num(t.total_jobs) + '</b></span><span>ทำได้<b>' + num(t.done_jobs) + '</b></span><span>คงเหลือ<b>' + num(left) + '</b></span>' +
-      '<span class="y">เหลือง<b>' + num(t.yellow_jobs) + '</b></span><span class="r">แดง<b>' + num(t.red_jobs) + '</b></span><span>คนวิ่ง<b>' + num(t.workers) + '</b></span></div>' +
+    return '<div class="ds-mnums"><span>ยกมา<b>' + num(t.carried) + '</b></span><span>เข้าใหม่<b>' + num(t.new_jobs) + '</b></span><span>ทำได้<b>' + num(t.done_jobs) + '</b></span>' +
+      '<span>จ่ายแล้ว<b>' + num(t.paid) + '</b></span><span>คงเหลือ<b>' + num(t.remaining) + '</b></span><span>คนวิ่ง<b>' + num(t.workers) + '</b></span>' +
+      '<span class="y">เหลือง<b>' + num(t.yellow) + '</b></span><span class="r">แดง<b>' + num(t.red) + '</b></span><span class="r">จะแดงพรุ่งนี้<b>' + num(t.soon) + '</b></span></div>' +
       (n(t.sick) || n(t.leave) || n(t.resigned) || n(t.short_staff) ? '<div class="ds-mleave">ป่วย ' + num(t.sick) + ' · ลา ' + num(t.leave) + ' · ลาออก ' + num(t.resigned) + ' · ขาด ' + num(t.short_staff) + ' คน</div>' : '');
   }
-  function mobileGroup(g, rows, t) {
+  function mobileGroup(g, list, rows, t) {
     var h = '<div class="ds-mstaff">สตาฟ ' + esc(g.name) + '<span>ส่ง ' + t.sent + '/' + t.sites + '</span></div>';
-    rows.forEach(function (c) {
-      var r = st.reports[c], p = st.photos[c];
-      h += '<button type="button" class="ds-mcard' + (r ? '' : ' miss') + '" data-ds="open" data-k="' + esc(c) + '">' +
-        '<div class="ds-mhead"><b>' + esc(siteName(c)) + '</b>' + (r ? '<span class="ds-pill ok">ส่งแล้ว ' + esc(bkkTime(r.updated_at)) + '</span>' : '<span class="ds-pill no">ยังไม่ส่ง · กดเพื่อกรอก</span>') + '</div>' +
-        (r ? mobileNums(r) + (r.note ? '<div class="ds-mnote">⚠ ' + esc(r.note) + '</div>' : '')
-          : '<div class="ds-mnote">' + (p ? 'ระบบเห็นรูปเข้ามาแล้ว ' + num(p.cas) + ' CA จาก ' + p.people + ' คน' : 'ยังไม่มีข้อมูลวันนี้') + '</div>') +
+    list.forEach(function (c) {
+      var r = rows[c], p = st.photos[c];
+      h += '<button type="button" class="ds-mcard' + (r.sent ? '' : ' miss') + '" data-ds="open" data-k="' + esc(c) + '">' +
+        '<div class="ds-mhead"><b>' + esc(siteName(c)) + '</b>' + (r.sent ? '<span class="ds-pill ok">ส่งแล้ว ' + esc(bkkTime(r.r.updated_at)) + '</span>' : '<span class="ds-pill no">ยังไม่ส่ง · กดเพื่อกรอก</span>') + '</div>' +
+        mobileNums(r) + (r.note ? '<div class="ds-mnote">⚠ ' + esc(r.note) + '</div>' : '') +
+        (!r.sent && p ? '<div class="ds-mnote">ระบบเห็นรูปเข้ามาแล้ว ' + num(p.cas) + ' CA จาก ' + p.people + ' คน</div>' : '') +
         '</button>';
     });
     return h + '<div class="ds-msub"><b>รวม ' + esc(g.name) + '</b>' + mobileNums(t) + '</div>';
   }
 
   function field(id, no, label, hint, cls) {
-    return '<div class="ds-f ' + (cls || '') + '"><label for="ds_' + id + '"><em>' + no + '</em>' + esc(label) + '</label>' +
-      '<input id="ds_' + id + '" data-f="' + id + '" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off"' + (id === 'left' ? ' readonly tabindex="-1"' : '') + '>' +
-      (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>';
+    return '<div class="ds-f ' + (cls || '') + '"><label for="ds_' + id + '">' + (no ? '<em>' + no + '</em>' : '') + esc(label) + '</label>' +
+      '<input id="ds_' + id + '" data-f="' + id + '" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off"' + (cls === 'auto' ? ' readonly tabindex="-1"' : '') + '>' +
+      (hint ? '<div class="hint" id="ds_' + id + '_hint">' + hint + '</div>' : '') + '</div>';
   }
   function renderDetail() {
     var c = st.site, r = st.reports[c], p = st.photos[c] || { cas: 0, people: 0 }, ro = !!r && !st.editing;
+    var L = siteLedger(st.hist[c], st.date), rule = ruleOf(c);
     var h = head('รายละเอียดรายไซด์ · กรอกหรือแก้ไขรายงานของวันที่เลือก');
     var opts = STAFF_GROUPS.map(function (g) { return '<optgroup label="' + esc(g.name) + '">' + g.sites.map(function (s) { return '<option value="' + s + '"' + (s === c ? ' selected' : '') + '>กฟภ.' + esc(siteName(s)) + (st.reports[s] ? ' ✓' : '') + '</option>'; }).join('') + '</optgroup>'; }).join('');
     h += '<div class="ds-bar"><button class="ds-btn" data-ds="back">← กลับหน้ารวม</button><select data-ds="site" aria-label="ไซด์">' + opts + '</select>' +
@@ -278,45 +355,82 @@
     if (!st.loaded) return h + '<div class="ds-note">กำลังโหลดข้อมูล…</div>';
     h += '<div class="ds-form"><form class="ds-card' + (ro ? ' ds-ro' : '') + '" id="dsForm" autocomplete="off">' +
       (ro ? '<div class="ds-lock">🔒 รายงานนี้บันทึกแล้ว กด "แก้ไข" ด้านล่างถ้าต้องการเปลี่ยนตัวเลข</div>' : '') +
-      '<div class="ds-grid">' +
-      field('total_jobs', 1, 'งานของวันนี้ (ราย)', 'จำนวนงานที่ได้รับมอบวันนี้') +
-      field('done_jobs', 2, 'ทำได้วันนี้ (ราย)', 'ระบบนับจากรูปที่ส่งเข้ามา: ' + num(p.cas) + ' CA') +
-      field('left', 3, 'งานคงเหลือ (ราย)', 'คำนวณให้ = งานของวันนี้ − ทำได้', 'auto') +
-      field('workers', 5, 'คนวิ่งงานวันนี้ (คน)', 'ระบบนับจากคนที่ส่งรูป: ' + p.people + ' คน') +
-      field('yellow_jobs', 4, 'งานเหลือง (ราย)', '', 'yel') +
-      field('red_jobs', 4, 'งานแดง (ราย)', '', 'red') +
-      field('sick', 6, 'ป่วย (คน)', '') + field('leave', 6, 'ลา (คน)', '') +
-      field('resigned', 6, 'พนักงานลาออก (คน)', '') + field('short_staff', 6, 'พนักงานขาด (คน)', 'จำนวนคนที่ยังไม่ครบตามที่ต้องมี') +
-      '<div class="ds-f ds-wide"><label for="ds_note"><em>7</em>หมายเหตุ / ปัญหาที่ทำให้งานล่าช้า</label><textarea id="ds_note" data-f="note" maxlength="1000" placeholder="เช่น ฝนตกหนักช่วงบ่าย ออกงานไม่ได้ 2 ชม."></textarea>' +
+      '<div class="ds-flow">' +
+      field('carried', 1, 'ยอดยกมา', L.prevDate ? 'คงเหลือของ ' + thDate(L.prevDate) + ' (ระบบดึงให้)' : 'วันแรกของไซด์นี้ = 0', 'auto') + '<i>+</i>' +
+      field('new_jobs', 2, 'งานเข้าใหม่วันนี้', 'ไม่มีงานเข้าใส่ 0') + '<i>−</i>' +
+      field('done_jobs', 3, 'ทำได้วันนี้', 'ระบบนับจากรูป: ' + num(p.cas) + ' CA') + '<i>−</i>' +
+      field('paid', '', 'จ่ายแล้ว (ระบบคิดให้)', 'ไม่ต้องกรอก', 'auto paid') + '<i>=</i>' +
+      field('remaining', 4, 'คงเหลือจริง', 'หลังหักรายที่ผู้ใช้ไฟจ่ายแล้ว') + '</div>' +
+      '<div class="ds-eq" id="dsEq"></div>' +
+      '<div class="ds-lots" id="dsLots"></div>' +
+      '<div class="ds-grid" style="margin-top:12px">' +
+      field('yellow_jobs', 5, 'งานเหลือง (ราย)', 'ระบบนับให้จากอายุงาน แก้ได้', 'yel') +
+      field('red_jobs', 5, 'งานแดง (ราย)', 'ระบบนับให้จากอายุงาน แก้ได้', 'red') +
+      field('workers', 6, 'คนวิ่งงานวันนี้ (คน)', 'ระบบนับจากคนที่ส่งรูป: ' + p.people + ' คน') +
+      field('sick', 7, 'ป่วย (คน)', '') + field('leave', 7, 'ลา (คน)', '') +
+      field('resigned', 7, 'พนักงานลาออก (คน)', '') + field('short_staff', 7, 'พนักงานขาด (คน)', 'จำนวนคนที่ยังไม่ครบตามที่ต้องมี') +
+      '<div class="ds-f ds-wide"><label for="ds_note"><em>8</em>หมายเหตุ / ปัญหาที่ทำให้งานล่าช้า</label><textarea id="ds_note" data-f="note" maxlength="1000" placeholder="เช่น ฝนตกหนักช่วงบ่าย ออกงานไม่ได้ 2 ชม."></textarea>' +
       '<div class="ds-tags">' + NOTE_TAGS.map(function (t) { return '<button type="button" data-ds="tag">' + esc(t) + '</button>'; }).join('') + '</div></div></div>' +
       '<div class="ds-bar ds-actions" style="margin:14px 0 0">' +
       (ro ? '<button type="button" class="ds-btn pri" data-ds="edit">✏️ แก้ไข</button>'
         : '<button type="submit" class="ds-btn pri"' + (st.saving ? ' disabled' : '') + '>' + (st.saving ? 'กำลังบันทึก…' : r ? '💾 บันทึกการแก้ไข' : '💾 บันทึกรายงาน') + '</button>' + (r ? '<button type="button" class="ds-btn" data-ds="cancel">ยกเลิก</button>' : '')) +
       '<span style="color:#7b6a93;font-size:13px">' + (r ? 'บันทึกล่าสุด ' + esc(bkkTime(r.updated_at)) + ' น. โดย ' + esc(r.updated_by || '-') : 'ยังไม่ได้บันทึกของวันนี้') + '</span></div></form>';
     var logs = st.logs[c] || [];
-    h += '<div class="ds-card"><h3 style="margin:0 0 8px;font-size:17px">ภาพรวมของไซด์นี้</h3><div class="ds-big" id="dsPct">0%</div><div style="color:#7b6a93;margin-bottom:10px">ทำได้เทียบกับงานของวันนี้</div>' +
+    h += '<div class="ds-card"><h3 style="margin:0 0 8px;font-size:17px">ภาพรวมของไซด์นี้</h3><div class="ds-big" id="dsPct">0</div><div style="color:#7b6a93;margin-bottom:10px">คงเหลือ (ราย)</div>' +
       '<div class="ds-mini" id="dsMini"></div>' +
+      '<div class="ds-note">เหลือง = อายุ ' + rule.yellowFrom + '–' + (rule.redFrom - 1) + ' วัน · แดง = เกิน ' + (rule.redFrom - 1) + ' วัน (มีค่าปรับ) · นับวันที่งานออกเป็นวันที่ 1</div>' +
       (logs.length ? '<div class="ds-hist"><b>ประวัติการบันทึก</b><br>' + logs.map(function (l) { return esc(bkkTime(l.saved_at)) + ' น. · ' + esc(l.saved_by || '-') + ' · ' + (l.action === 'edit' ? 'แก้ไขรายงาน' : 'บันทึกรายงาน'); }).join('<br>') + '</div>' : '') +
       '</div></div>';
     return h;
   }
+  var touched = {};
   function setForm(vals, ro) {
+    touched = {};
     FIELDS.forEach(function (k) { var e = document.getElementById('ds_' + k); if (e) { e.value = vals[k] == null ? '' : vals[k]; e.readOnly = ro; } });
     var note = document.getElementById('ds_note'); if (note) { note.value = vals.note || ''; note.readOnly = ro; }
+    // a saved report keeps the yellow/red the staff confirmed; a new one is filled from the age of the jobs
+    if (vals.yellow_jobs != null) touched.yellow_jobs = true;
+    if (vals.red_jobs != null) touched.red_jobs = true;
     calc();
   }
   function fillForm() {
     var c = st.site, r = st.reports[c], p = st.photos[c] || {};
-    setForm(r ? r : { done_jobs: p.cas || '', workers: p.people || '' }, !!r && !st.editing);
+    if (r) {
+      var v = {}; FIELDS.forEach(function (k) { v[k] = r[k]; }); v.note = r.note;
+      var row = siteRow(st.hist[c], st.date, ruleOf(c)); v.new_jobs = row.new_jobs; v.remaining = row.remaining;
+      setForm(v, !st.editing);
+    } else setForm({ done_jobs: p.cas || '', workers: p.people || '' }, false);
   }
+  function box(id) { return document.getElementById('ds_' + id); }
+  function filled(id) { var e = box(id); return !!e && e.value.trim() !== ''; }
   function calc() {
-    var t = n((document.getElementById('ds_total_jobs') || {}).value), d = n((document.getElementById('ds_done_jobs') || {}).value);
-    var totalBox = document.getElementById('ds_total_jobs'), filled = totalBox && totalBox.value.trim() !== '';
-    var left = document.getElementById('ds_left'); if (left) left.value = filled ? Math.max(0, t - d) : '';
-    var pct = document.getElementById('dsPct'); if (pct) pct.textContent = percent(d, t) + '%';
-    var v = function (k) { return num((document.getElementById('ds_' + k) || {}).value); };
+    if (!box('carried')) return;
+    var c = st.site, rule = ruleOf(c), L = siteLedger(st.hist[c], st.date);
+    var nj = n(box('new_jobs').value), dj = n(box('done_jobs').value), expect = Math.max(0, L.carried + nj - dj);
+    var hasRem = filled('remaining'), rem = hasRem ? n(box('remaining').value) : expect;
+    var paid = L.carried + nj - dj - rem;
+    box('carried').value = L.carried;
+    box('paid').value = hasRem && filled('new_jobs') && filled('done_jobs') ? paid : '';
+    var eq = document.getElementById('dsEq');
+    if (eq) eq.innerHTML = 'ถ้าไม่มีใครจ่าย คงเหลือจะเป็น ' + num(L.carried) + ' + ' + num(nj) + ' − ' + num(dj) + ' = <b>' + num(L.carried + nj - dj) + '</b>' +
+      (hasRem ? (paid < 0 ? ' · <span class="ds-bad">⚠ คงเหลือที่กรอก (' + num(rem) + ') มากกว่าที่ควรเป็น เช็กตัวเลขอีกครั้ง</span>' : ' · กรอกคงเหลือ <b>' + num(rem) + '</b> → <b class="ds-ok">จ่ายแล้ว ' + num(paid) + ' ราย</b>') : ' · กรอกช่อง 4 คงเหลือจริงหลังหักรายที่จ่ายแล้ว');
+    var lots = applyDay(L.lots, st.date, nj, rem), ag = aging(lots, st.date, rule);
+    if (!touched.yellow_jobs && !box('yellow_jobs').readOnly) box('yellow_jobs').value = ag.y;
+    if (!touched.red_jobs && !box('red_jobs').readOnly) box('red_jobs').value = ag.r;
+    var tb = document.getElementById('dsLots');
+    if (tb) {
+      var shown = lots.filter(function (l) { return l.before > 0 || l.q > 0 || l.cut > 0; });
+      tb.innerHTML = shown.length ? '<table class="ds-t"><thead><tr><th class="nm">งานค้าง แยกตามวันที่งานออก</th><th>ค้างก่อนวันนี้</th><th>ตัดออกวันนี้</th><th>คงเหลือ</th><th>อายุวันนี้</th><th class="nm">สถานะ</th></tr></thead><tbody>' +
+        shown.map(function (l) {
+          var g = ageOf(l.d, st.date), b = bucket(g, rule), redDay = addDays(l.d, rule.redFrom - 1), yDay = addDays(l.d, rule.yellowFrom - 1);
+          var s = l.q === 0 ? '<span class="ds-ok">ปิดครบแล้ว ✓</span>' : b === 'r' ? '<span class="ds-pill r">แดง · เกินกำหนด</span>' : b === 'y' ? '<span class="ds-pill y">เหลือง</span> แดง ' + thDate(redDay) + (g === rule.redFrom - 1 ? ' <b class="ds-bad">(พรุ่งนี้)</b>' : '') : 'ปกติ · เหลือง ' + thDate(yDay);
+          return '<tr><td class="nm">' + thDate(l.d) + (l.isNew ? ' (วันนี้)' : '') + (l.extra ? ' (ไม่สมดุล)' : '') + '</td><td>' + (l.isNew || l.extra ? '-' : num(l.before)) + '</td><td>' + (l.cut ? '−' + num(l.cut) : '0') + '</td><td><b>' + num(l.q) + '</b></td><td>' + g + ' วัน</td><td class="nm">' + s + '</td></tr>';
+        }).join('') + '</tbody></table><div class="hint">* อายุงานเป็นค่าประมาณ ระบบถือว่างานเก่าถูกทำหรือจ่ายก่อน</div>' : '';
+    }
+    var v = function (k) { return num((box(k) || {}).value); };
+    var big = document.getElementById('dsPct'); if (big) big.textContent = num(rem);
     var mini = document.getElementById('dsMini');
-    if (mini) mini.innerHTML = [['คงเหลือ', filled ? num(Math.max(0, t - d)) : '-'], ['งานเหลือง', v('yellow_jobs')], ['งานแดง', v('red_jobs')], ['คนวิ่งงาน', v('workers') + ' คน'], ['ป่วย / ลา', v('sick') + ' / ' + v('leave') + ' คน'], ['ลาออก / ขาด', v('resigned') + ' / ' + v('short_staff') + ' คน']]
+    if (mini) mini.innerHTML = [['ยกมา', num(L.carried)], ['เข้าใหม่', num(nj)], ['ทำได้', num(dj)], ['จ่ายแล้ว', hasRem ? num(Math.max(0, paid)) : '-'], ['ปกติ', num(ag.n)], ['งานเหลือง', v('yellow_jobs')], ['งานแดง', v('red_jobs')], ['จะแดงพรุ่งนี้', num(ag.soon)], ['คนวิ่งงาน', v('workers') + ' คน'], ['ป่วย / ลา', v('sick') + ' / ' + v('leave') + ' คน'], ['ลาออก / ขาด', v('resigned') + ' / ' + v('short_staff') + ' คน']]
       .map(function (x) { return '<div><span>' + x[0] + '</span><b>' + x[1] + '</b></div>'; }).join('');
   }
 
@@ -335,7 +449,8 @@
     try {
       var j = await api('list', { date: date });
       if (date !== st.date) return;
-      st.reports = {}; st.logs = {};
+      st.reports = {}; st.logs = {}; st.hist = {};
+      (j.history || []).concat(j.reports || []).forEach(function (r) { if (r.report_date <= date) (st.hist[r.site_code] = st.hist[r.site_code] || []).push(r); });
       (j.reports || []).forEach(function (r) { st.reports[r.site_code] = r; });
       (j.logs || []).forEach(function (l) { (st.logs[l.site_code] = st.logs[l.site_code] || []).push(l); });
       st.photos = j.photos || {}; st.me = j.me || null; st.loaded = true; st.loadedAt = Date.now();
@@ -354,7 +469,7 @@
   }
   function formValues() {
     var v = {};
-    FIELDS.forEach(function (k) { v[k] = n(document.getElementById('ds_' + k).value); });
+    FIELDS.forEach(function (k) { v[k] = n(box(k).value); });
     v.note = document.getElementById('ds_note').value;
     return v;
   }
@@ -362,17 +477,19 @@
     if (e.target.id !== 'dsForm') return;
     e.preventDefault();
     if (st.saving) return;
-    var v = formValues();
-    if (document.getElementById('ds_total_jobs').value.trim() === '') { alert('กรุณากรอกช่อง 1 งานของวันนี้ (ถ้าวันนี้ไม่มีงานให้ใส่ 0)'); document.getElementById('ds_total_jobs').focus(); return; }
-    if (v.done_jobs > v.total_jobs && !confirm('ทำได้ (' + v.done_jobs + ') มากกว่างานของวันนี้ (' + v.total_jobs + ') บันทึกต่อไหม?')) return;
-    st.saving = true; st.err = ''; render(); setForm(v, false);
+    var need = [['new_jobs', '2 งานเข้าใหม่วันนี้ (ไม่มีให้ใส่ 0)'], ['done_jobs', '3 ทำได้วันนี้'], ['remaining', '4 คงเหลือจริง']];
+    for (var i = 0; i < need.length; i++) if (!filled(need[i][0])) { alert('กรุณากรอกช่อง ' + need[i][1]); box(need[i][0]).focus(); return; }
+    var v = formValues(), keepTouched = touched, carried = siteLedger(st.hist[st.site], st.date).carried;
+    if (v.remaining > carried + v.new_jobs - v.done_jobs) { alert('คงเหลือจริง (' + num(v.remaining) + ') มากกว่า ยกมา + เข้าใหม่ − ทำได้ (' + num(carried + v.new_jobs - v.done_jobs) + ')\nกรุณาเช็กตัวเลขอีกครั้ง'); box('remaining').focus(); return; }
+    st.saving = true; st.err = ''; render(); setForm(v, false); touched = keepTouched;
     try {
       await api('save', Object.assign({ date: st.date, site_code: st.site }, v));
       st.editing = false; st.saving = false;
       await load();
     } catch (er) {
       st.saving = false; st.err = 'บันทึกไม่สำเร็จ: ' + ((er && er.message) || er);
-      render(); setForm(v, false);
+      if (/INVALID_BALANCE/.test(st.err)) st.err = 'บันทึกไม่สำเร็จ: คงเหลือมากกว่ายอดที่ควรเป็น (ยอดยกมาอาจเปลี่ยนเพราะมีคนแก้รายงานวันก่อน) กดรีเฟรชแล้วลองใหม่';
+      render(); setForm(v, false); touched = keepTouched; calc();
     }
   }
   function copyText(text) {
@@ -392,11 +509,11 @@
     if (a === 'reload') load();
     if (a === 'open') { st.view = 'detail'; st.site = b.getAttribute('data-k'); st.editing = false; st.err = ''; render(); window.scrollTo(0, 0); }
     if (a === 'back') { st.view = 'list'; st.editing = false; st.err = ''; render(); load(); }
-    if (a === 'edit') { st.editing = true; render(); var t = document.getElementById('ds_total_jobs'); if (t) t.focus(); }
+    if (a === 'edit') { st.editing = true; render(); var t = document.getElementById('ds_new_jobs'); if (t) t.focus(); }
     if (a === 'cancel') { st.editing = false; st.err = ''; render(); }
     if (a === 'tag') { var note = document.getElementById('ds_note'); if (note && !note.readOnly) { var v = note.value.trim(); note.value = (v ? v + ' · ' : '') + b.textContent; } }
     if (a === 'copy' && st.loaded) {
-      var text = lineText(st.date, st.reports, siteName, st.loadedAt ? bkkTime(new Date(st.loadedAt).toISOString()) : '');
+      var text = lineText(st.date, computeRows(), siteName, st.loadedAt ? bkkTime(new Date(st.loadedAt).toISOString()) : '');
       copyText(text).then(function () { b.textContent = '✓ คัดลอกแล้ว วางในไลน์ได้เลย'; setTimeout(function () { if (st.view === 'list') render(); }, 2500); },
         function () { window.prompt('คัดลอกข้อความนี้', text); });
     }
@@ -413,6 +530,7 @@
     var t = e.target, f = t.getAttribute('data-f');
     if (!f) return;
     if (f !== 'note') { var d = t.value.replace(/[^0-9]/g, ''); if (d !== t.value) t.value = d; }
+    if (f === 'yellow_jobs' || f === 'red_jobs') touched[f] = t.value.trim() !== '';
     calc();
   }
 
