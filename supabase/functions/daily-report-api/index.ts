@@ -15,7 +15,10 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistS
 
 // who may use the menu: the main admin, any role=admin user, and the staff who look after the sites
 export const STAFF_USERS: Record<string,string> = { staffaon:"พี่อ้น", staffau:"พี่อุ๊", staffarthit:"อาทิตย์", staffmac:"แม็ค", staffbb:"BB" };
-export const FIELDS = ["total_jobs","done_jobs","yellow_jobs","red_jobs","workers","sick","leave","resigned","short_staff"] as const;
+// carry-forward report (2027-01-01 on): ยกมา + new_jobs − done_jobs − paid = remaining; carried_in / paid / total_jobs worked out here
+export const FIELDS = ["new_jobs","done_jobs","remaining","yellow_jobs","red_jobs","workers","sick","leave","resigned","short_staff"] as const;
+// the first version of the page (still open in some browsers until they refresh)
+export const OLD_FIELDS = ["total_jobs","done_jobs","yellow_jobs","red_jobs","workers","sick","leave","resigned","short_staff"] as const;
 
 function json(body: unknown, status=200) {
   return new Response(JSON.stringify(body), { status, headers:{...corsHeaders,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"} });
@@ -131,9 +134,10 @@ export function displayName(user:any){
 }
 // "2026-12-31" -> "31122569"
 export function rawDate(iso:string){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);return m?m[3]+m[2]+String(+m[1]+543):"";}
+export function remainingOf(r:any){return r?.remaining!=null?Number(r.remaining)||0:Math.max(0,(Number(r?.total_jobs)||0)-(Number(r?.done_jobs)||0));}
 export function cleanReport(body:any){
   const out:Record<string,unknown>={};
-  for(const k of FIELDS){
+  for(const k of (body?.new_jobs===undefined?OLD_FIELDS:FIELDS)){
     const v=Number(body?.[k]??0);
     if(!Number.isInteger(v)||v<0||v>1000000) throw new Error("INVALID_"+k.toUpperCase());
     out[k]=v;
@@ -155,12 +159,14 @@ Deno.serve(async(req:Request)=>{
 
     if(action==="list"){
       const date=reqDate(body?.date);
-      const [rep,log,img]=await Promise.all([
+      const since=new Date(Date.parse(date+"T00:00:00Z")-120*86400000).toISOString().slice(0,10);
+      const [rep,hist,log,img]=await Promise.all([
         supabase.from("daily_site_reports").select("*").eq("report_date",date),
+        supabase.from("daily_site_reports").select("site_code,report_date,total_jobs,done_jobs,new_jobs,remaining,paid").lt("report_date",date).gte("report_date",since).order("report_date",{ascending:true}).limit(20000),
         supabase.from("daily_site_report_log").select("site_code,action,saved_by,saved_at").eq("report_date",date).order("saved_at",{ascending:true}).limit(5000),
         supabase.from("image_batches").select("site_code,ca_count,image_count,employee_name,uploaded_by_username").eq("raw_date",rawDate(date)).limit(10000),
       ]);
-      if(rep.error)throw rep.error; if(log.error)throw log.error; if(img.error)throw img.error;
+      if(rep.error)throw rep.error; if(hist.error)throw hist.error; if(log.error)throw log.error; if(img.error)throw img.error;
       const photos:Record<string,{cas:number,images:number,people:number}>={}, ppl:Record<string,Set<string>>={};
       for(const r of img.data||[]){
         const c=String(r.site_code||""); const p=photos[c]||(photos[c]={cas:0,images:0,people:0});
@@ -168,13 +174,21 @@ Deno.serve(async(req:Request)=>{
         (ppl[c]=ppl[c]||new Set()).add(String(r.employee_name||r.uploaded_by_username||"").trim());
       }
       for(const c in ppl) photos[c].people=ppl[c].size;
-      return json({date,reports:rep.data||[],logs:log.data||[],photos,me:{username:user.username,name:displayName(user)}});
+      return json({date,reports:rep.data||[],history:hist.data||[],logs:log.data||[],photos,me:{username:user.username,name:displayName(user)}});
     }
 
     if(action==="save"){
       const date=reqDate(body?.date), site=reqSite(body?.site_code), data=cleanReport(body), by=displayName(user), now=new Date().toISOString();
       const {data:old,error:oe}=await supabase.from("daily_site_reports").select("id").eq("report_date",date).eq("site_code",site).maybeSingle();
       if(oe)throw oe;
+      if(body?.new_jobs!==undefined){
+        // ยกมา = คงเหลือ of the site's previous report
+        const {data:prev,error:pe}=await supabase.from("daily_site_reports").select("total_jobs,done_jobs,remaining").eq("site_code",site).lt("report_date",date).order("report_date",{ascending:false}).limit(1).maybeSingle();
+        if(pe)throw pe;
+        const carried=prev?remainingOf(prev):0, total=carried+Number(data.new_jobs), paid=total-Number(data.done_jobs)-Number(data.remaining);
+        if(paid<0) throw new Error("INVALID_BALANCE");
+        Object.assign(data,{carried_in:carried,total_jobs:total,paid});
+      }
       let row;
       if(old){
         const r=await supabase.from("daily_site_reports").update({...data,updated_by:by,updated_at:now}).eq("id",old.id).select("*").single();
