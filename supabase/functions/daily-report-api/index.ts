@@ -15,7 +15,7 @@ const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistS
 
 // who may use the menu: the main admin, any role=admin user, and the staff who look after the sites
 export const STAFF_USERS: Record<string,string> = { staffaon:"พี่อ้น", staffau:"พี่อุ๊", staffarthit:"อาทิตย์", staffmac:"แม็ค", staffbb:"BB" };
-export const FIELDS = ["total_jobs","done_jobs","yellow_jobs","red_jobs","workers","sick","leave"] as const;
+export const FIELDS = ["total_jobs","done_jobs","yellow_jobs","red_jobs","workers","sick","leave","resigned","short_staff"] as const;
 
 function json(body: unknown, status=200) {
   return new Response(JSON.stringify(body), { status, headers:{...corsHeaders,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"} });

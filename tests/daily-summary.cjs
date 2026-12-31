@@ -21,11 +21,11 @@ assert.strictEqual(ds.bkkTime('2026-12-31T10:42:44.948+00:00'), '17:42');
 
 const reports = {
   PHON: { total_jobs: 450, done_jobs: 346, yellow_jobs: 60, red_jobs: 20, workers: 3, sick: 0, leave: 0, note: 'ฝนตก' },
-  BANPHAI: { total_jobs: 500, done_jobs: 258, yellow_jobs: 120, red_jobs: 35, workers: 1, sick: 0, leave: 2, note: '' },
+  BANPHAI: { total_jobs: 500, done_jobs: 258, yellow_jobs: 120, red_jobs: 35, workers: 1, sick: 0, leave: 2, resigned: 1, short_staff: 2, note: '' },
   NANGRONG: { total_jobs: 850, done_jobs: 768, yellow_jobs: 40, red_jobs: 14, workers: 4, sick: 1, leave: 0, note: '' },
 };
 const t = ds.sumReports(ds.STAFF_GROUPS[0].sites, reports);
-assert.deepStrictEqual([t.sites, t.sent, t.total_jobs, t.done_jobs, t.left, t.red_jobs, t.leave], [6, 2, 950, 604, 346, 55, 2]);
+assert.deepStrictEqual([t.sites, t.sent, t.total_jobs, t.done_jobs, t.left, t.red_jobs, t.leave, t.resigned, t.short_staff], [6, 2, 950, 604, 346, 55, 2, 1, 2]);
 assert.strictEqual(ds.percent(604, 950), 64);
 assert.strictEqual(ds.percent(5, 0), 0);
 
