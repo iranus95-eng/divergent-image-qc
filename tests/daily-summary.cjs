@@ -1,50 +1,38 @@
 // node tests/daily-summary.cjs — pure helpers of js/daily-summary.js (เมนูสรุปงานรายวัน)
 const assert = require('assert');
+const fs = require('fs');
 const ds = require('../js/daily-summary.js');
 
-assert.strictEqual(ds.rawDate('2026-12-31'), '31122569');
+// 31 sites in 5 staff groups, each code once, all present in the QC site list
+const codes = ds.STAFF_GROUPS.flatMap((g) => g.sites);
+assert.strictEqual(codes.length, 31);
+assert.strictEqual(new Set(codes).size, 31);
+const html = fs.readFileSync(__dirname + '/../index.html', 'utf8');
+for (const c of codes) assert.ok(html.includes('<option value="' + c + '"'), c + ' missing from #siteSelect');
+assert.deepStrictEqual(ds.STAFF_GROUPS.map((g) => g.name), ['พี่อ้น', 'พี่อุ๊', 'อาทิตย์', 'แม็ค', 'BB']);
+assert.strictEqual(ds.staffOf('NANGRONG'), 'อาทิตย์');
+assert.ok(ds.isStaffUser('StaffBB'));
+assert.ok(!ds.isStaffUser('fcyp46777501-03'));
+
 assert.strictEqual(ds.thDate('2026-12-31'), '31 ธ.ค. 69');
 assert.strictEqual(ds.addDays('2026-12-31', 1), '2027-01-01');
-assert.strictEqual(ds.addDays('2027-03-01', -1), '2027-02-28');
 assert.strictEqual(ds.bangkokToday(Date.parse('2026-12-31T17:30:00Z')), '2027-01-01');
 assert.strictEqual(ds.bkkTime('2026-12-31T10:42:44.948+00:00'), '17:42');
-assert.strictEqual(ds.shortSite('การไฟฟ้าส่วนภูมิภาคสาขานางรอง'), 'นางรอง');
 
-const sites = [
-  { code: 'NANGRONG', name: 'การไฟฟ้าส่วนภูมิภาคสาขานางรอง', province: 'บุรีรัมย์', start: '2026-12-31' },
-  { code: 'SATUEK', name: 'การไฟฟ้าส่วนภูมิภาคสาขาสตึก', province: 'บุรีรัมย์', start: '2026-12-31' },
-  { code: 'THATUM', name: 'การไฟฟ้าส่วนภูมิภาคสาขาท่าตูม', province: 'สุรินทร์', start: '2027-01-05' },
-];
-const rows = [
-  { site_code: 'NANGRONG', raw_date: '31122569', image_count: 269, ca_count: 256, employee_name: 'นายก', created_at: '2026-12-31T10:42:44Z' },
-  { site_code: 'NANGRONG', raw_date: '31122569', image_count: 91, ca_count: 89, employee_name: 'นายข', created_at: '2026-12-31T10:06:13Z' },
-  { site_code: 'NANGRONG', raw_date: '31122569', image_count: 10, ca_count: 10, employee_name: 'นายข', created_at: '2026-12-31T03:00:00Z' },
-  { site_code: 'NANGRONG', raw_date: '30122569', image_count: 50, ca_count: 50, employee_name: 'นายค', created_at: '2026-12-30T09:00:00Z' },
-  { site_code: 'SATUEK', raw_date: '30122569', image_count: 5, ca_count: 5, employee_name: 'นายง', created_at: '2026-12-30T09:00:00Z' },
-  { site_code: 'UNKNOWN', raw_date: '31122569', image_count: 3, ca_count: 3, site_name: 'ไซด์ใหม่', employee_name: 'x', created_at: '2026-12-31T05:00:00Z' },
-];
-const s = ds.summarize(sites, rows, '2026-12-31');
-const nr = s.sites.find((x) => x.code === 'NANGRONG');
-assert.strictEqual(nr.state, 'sent');
-assert.strictEqual(nr.people.length, 2);
-assert.strictEqual(nr.images, 370);
-assert.strictEqual(nr.batches, 3);
-assert.deepStrictEqual(nr.recentMissing, ['นายค']);
-assert.strictEqual(nr.last, '2026-12-31T10:42:44Z');
-const nb = nr.people.find((p) => p.name === 'นายข');
-assert.strictEqual(nb.first, '2026-12-31T03:00:00Z');
-assert.strictEqual(s.sites.find((x) => x.code === 'SATUEK').state, 'missing');
-assert.strictEqual(s.sites.find((x) => x.code === 'THATUM').state, 'notStarted');
-assert.ok(s.sites.find((x) => x.code === 'UNKNOWN'), 'a site not in the list that sent today is still shown');
-assert.strictEqual(s.totals.sites, 3);  // NANGRONG, SATUEK, UNKNOWN (THATUM not started)
-assert.strictEqual(s.totals.sent, 2);
-assert.strictEqual(s.totals.missing, 1);
-assert.strictEqual(s.totals.recentMissing, 2);
+const reports = {
+  PHON: { total_jobs: 450, done_jobs: 346, yellow_jobs: 60, red_jobs: 20, workers: 3, sick: 0, leave: 0, note: 'ฝนตก' },
+  BANPHAI: { total_jobs: 500, done_jobs: 258, yellow_jobs: 120, red_jobs: 35, workers: 1, sick: 0, leave: 2, note: '' },
+  NANGRONG: { total_jobs: 850, done_jobs: 768, yellow_jobs: 40, red_jobs: 14, workers: 4, sick: 1, leave: 0, note: '' },
+};
+const t = ds.sumReports(ds.STAFF_GROUPS[0].sites, reports);
+assert.deepStrictEqual([t.sites, t.sent, t.total_jobs, t.done_jobs, t.left, t.red_jobs, t.leave], [6, 2, 950, 604, 346, 55, 2]);
+assert.strictEqual(ds.percent(604, 950), 64);
+assert.strictEqual(ds.percent(5, 0), 0);
 
-const text = ds.lineText(s, '17:45');
-assert.ok(text.includes('สรุปงานประจำวันที่ 31 ธ.ค. 69 (ข้อมูล ณ 17:45 น.)'));
-assert.ok(text.includes('ส่งงานแล้ว 2/3 ไซด์'));
-assert.ok(text.includes('• นางรอง 2 คน 370 รูป (ยังไม่ส่ง 1 คน)'));
-assert.ok(text.includes('❌ ยังไม่ส่ง 1 ไซด์\n• สตึก'));
-assert.ok(!text.includes('ท่าตูม'));
+const text = ds.lineText('2026-12-31', reports, (c) => c, '18:05');
+assert.ok(text.startsWith('📋 สรุปงานประจำวันที่ 31 ธ.ค. 69 (ข้อมูล ณ 18:05 น.)'));
+assert.ok(text.includes('ส่งรายงาน 3/31 ไซด์'));
+assert.ok(text.includes('【พี่อ้น】 ส่ง 2/6 · ทำได้ 604/950 · แดง 55'));
+assert.ok(text.includes('⚠ PHON: ฝนตก'));
+assert.ok(text.includes('❌ ยังไม่ส่ง: KHONKAEN, KRANUAN, NONGSONGHONG, BANFANG'));
 console.log('daily-summary ok');
