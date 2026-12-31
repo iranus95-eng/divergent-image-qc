@@ -24,6 +24,8 @@
   var MENU = [
     ['navHome', 'field', 'หน้าหลัก', 'ภาพรวมและเมนูทั้งหมด', 'home'],
     ['navQc', 'field', 'ตรวจสอบงาน', 'ตรวจรูปภาพทีละ Batch', 'qc'],
+    // staff + admin only (js/daily-summary.js hides its nav item for everyone else)
+    ['navDailySummary', 'field', 'สรุปงานรายวัน', 'สตาฟกรอกรายงานประจำวันรายไซด์', 'daily'],
     ['navSearch', 'field', 'ค้นหาข้อมูล', 'รูปและข้อมูลลูกค้าจากเลข CA', 'search'],
     ['navLocation', 'field', 'ค้นหาพิกัดตำแหน่ง', 'เทียบพิกัดงานกับพิกัดมิเตอร์', 'pin'],
     ['navMeterNew', 'field', 'ค้นหามิเตอร์ใหม่', 'ลูกค้าที่ไม่มีพิกัดรูปงาน: บ้านข้างเคียง + ที่อยู่', 'pin'],
@@ -71,6 +73,7 @@
     users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 3a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.5',
     import: 'M12 3v12M7 10l5 5 5-5M4 21h16',
     other: 'M5 12h.01M12 12h.01M19 12h.01',
+    daily: 'M9 3h6v3H9zM9 5H6v16h12V5h-3M9 12.5l1.8 1.8L15 10M9 17.5h6',
     menu: 'M4 7h16M4 12h16M4 17h16'
   };
 
