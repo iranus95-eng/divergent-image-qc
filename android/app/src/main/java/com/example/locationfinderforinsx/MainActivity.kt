@@ -406,6 +406,10 @@ private fun appBuildConfigValue(fieldName: String): String {
     }
 }
 
+// Shown on screen; comes from versionName in build.gradle.kts so it can't fall behind again.
+private val APP_VERSION_NAME: String
+    get() = appBuildConfigValue("VERSION_NAME").ifEmpty { "-" }
+
 private val SUPABASE_URL: String
     get() = appBuildConfigValue("SUPABASE_URL")
 
@@ -1493,7 +1497,7 @@ private fun DivergentLoginScreen(
                         fontSize = 12.sp
                     )
                     Text(
-                        "Version 6.21.0",
+                        "Version $APP_VERSION_NAME",
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Center,
                         color = DivergentMuted,
@@ -1734,7 +1738,7 @@ private fun LegacyDivergentProfileScreen(
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
                 Text("ตั้งค่าแอป")
                 HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                Text("เกี่ยวกับแอป • Version 6.21.0")
+                Text("เกี่ยวกับแอป • Version $APP_VERSION_NAME")
             }
             Spacer(Modifier.height(18.dp))
             OutlinedButton(
@@ -1909,7 +1913,7 @@ fun SearchScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Divergent Field Tools • V6.21.0",
+                        "Divergent Field Tools • V$APP_VERSION_NAME",
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 12.sp
                     )
@@ -2068,7 +2072,7 @@ fun SearchScreen(
             tonalElevation = 6.dp
         ) {
             Text(
-                text = "Divergent Field Tools • V6.21.0",
+                text = "Divergent Field Tools • V$APP_VERSION_NAME",
                 color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
