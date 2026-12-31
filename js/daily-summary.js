@@ -264,7 +264,7 @@
 
   function field(id, no, label, hint, cls) {
     return '<div class="ds-f ' + (cls || '') + '"><label for="ds_' + id + '"><em>' + no + '</em>' + esc(label) + '</label>' +
-      '<input id="ds_' + id + '" data-f="' + id + '" type="number" min="0" inputmode="numeric"' + (id === 'left' ? ' readonly tabindex="-1"' : '') + '>' +
+      '<input id="ds_' + id + '" data-f="' + id + '" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off"' + (id === 'left' ? ' readonly tabindex="-1"' : '') + '>' +
       (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>';
   }
   function renderDetail() {
@@ -406,7 +406,13 @@
     if (a === 'staff') { st.staff = e.target.value; render(); }
     if (a === 'site') { st.site = e.target.value; st.editing = false; st.err = ''; render(); }
   }
-  function onInput(e) { if (e.target.getAttribute('data-f')) calc(); }
+  // plain text boxes (not type=number) so the mouse wheel and arrow keys never change a typed value; keep digits only
+  function onInput(e) {
+    var t = e.target, f = t.getAttribute('data-f');
+    if (!f) return;
+    if (f !== 'note') { var d = t.value.replace(/[^0-9]/g, ''); if (d !== t.value) t.value = d; }
+    calc();
+  }
 
   // ---------------------------------------------------------------- menu (main admin, role admin, the 5 staff)
   function currentUser() {
