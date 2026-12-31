@@ -135,8 +135,31 @@
       '.ds-mini div{display:flex;justify-content:space-between;border-bottom:1px dashed #eadff8;padding:6px 0}.ds-mini b{font-size:17px}',
       '.ds-big{font-size:42px;font-weight:800;line-height:1;color:#1e8449}',
       '.ds-hist{margin-top:14px;border-top:1px solid #eadff8;padding-top:10px;font-size:13px;color:#7b6a93}.ds-hist b{color:#2e1a4d}',
+      '.ds-cards{display:none}',
       '@media(max-width:900px){.ds-form{grid-template-columns:minmax(0,1fr)}}',
-      '@media(max-width:600px){.ds-t{font-size:12px}.ds-t .nm{position:sticky;left:0;background:#fff;z-index:1}.ds-t tr.sub td.nm{background:#f8f4fe}.ds-t tr.sum td.nm{background:#2b1747}}'
+      '@media(max-width:700px){',
+      '#dailySummaryWorkspace{padding:12px!important}#dailySummaryWorkspace .workspace-title{margin-bottom:8px}',
+      '.ds-scroll{display:none}.ds-cards{display:grid;gap:8px}',
+      '#dailySummaryWorkspace .ds-bar{gap:6px}#dailySummaryWorkspace .ds-bar select{flex:1 1 40%!important;min-width:0}#dailySummaryWorkspace .ds-bar input[type=date]{flex:1 1 auto!important}',
+      '#dailySummaryWorkspace .ds-bar .ds-btn.pri{flex:1 1 100%!important}.ds-asof{margin-left:0;width:100%}',
+      '.ds-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ds-kpi{padding:9px 11px}.ds-kpi b{font-size:22px}.ds-kpi small{display:block;margin:0}',
+      '.ds-mstaff{display:flex;justify-content:space-between;align-items:center;background:#efe6fb;color:#4b2486;font-weight:800;border-radius:12px;padding:9px 12px;margin-top:8px}.ds-mstaff span{font-size:13px}',
+      '.ds-mcard{display:block;width:100%;text-align:left;background:#fff;border:1px solid #eadff8;border-radius:14px;padding:11px 12px;font:inherit;color:#2e1a4d;cursor:pointer}',
+      '.ds-mcard.miss{background:#fbfafd;color:#8a7aa3}.ds-mcard:active{background:#f6f1fd}',
+      '.ds-mhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.ds-mhead b{font-size:17px}',
+      '.ds-mnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px}.ds-mnums span{font-size:12px;color:#7b6a93}.ds-mnums b{display:block;font-size:17px;color:#2e1a4d}',
+      '.ds-mnums .y b{color:#b07d00}.ds-mnums .r b{color:#d93025}',
+      '.ds-mnote{font-size:13px;margin-top:6px;color:#6f5f88}.ds-mleave{font-size:12px;color:#7b6a93;margin-top:4px}',
+      '.ds-msub{background:#f8f4fe;border-radius:12px;padding:9px 12px;color:#4b2486}.ds-msub>b{display:block;margin-bottom:4px}',
+      '.ds-mtotal{background:#2b1747;color:#fff;border-radius:14px;padding:11px 12px;margin-top:6px}.ds-mtotal>b{display:block;margin-bottom:6px}.ds-mtotal .ds-mnums span,.ds-mtotal .ds-mnums b,.ds-mtotal .ds-mleave{color:#fff}',
+      '.ds-card{padding:13px}.ds-grid{gap:10px}',
+      '#dailySummaryWorkspace .ds-f input{font-size:22px;min-height:52px;padding:8px 12px}#dailySummaryWorkspace .ds-f textarea{font-size:16px}',
+      '.ds-f label{font-size:13px}.ds-tags button{padding:8px 12px;font-size:14px}',
+      '.ds-actions{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;background:#fff;margin:14px -13px -13px!important;padding:10px 13px;border-top:1px solid #eadff8;border-radius:0 0 16px 16px;box-shadow:0 -6px 16px rgba(53,26,85,.08)}',
+      '.ds-actions .ds-btn{flex:1 1 auto!important;min-height:50px;font-size:16px}.ds-actions span{width:100%;text-align:center}',
+      '.ds-big{font-size:34px}',
+      '}',
+      '.ds-t td{vertical-align:middle}'
     ].join('\n');
     document.head.appendChild(s);
   }
@@ -189,9 +212,11 @@
       kpi('คนวิ่งงาน', num(T.workers), 'คน · ป่วย ' + T.sick + ' ลา ' + T.leave, '') + '</div>';
     var keep = function (c) { var r = st.reports[c]; return st.filter === 'all' || (st.filter === 'miss' ? !r : r && (r.red_jobs || r.note)); };
     h += '<div class="ds-scroll"><table class="ds-t"><thead><tr><th class="nm">ไซด์งาน</th><th>ส่งรายงาน</th><th>งานวันนี้</th><th>ทำได้</th><th>คงเหลือ</th><th>เหลือง</th><th>แดง</th><th>คนวิ่งงาน</th><th>ป่วย</th><th>ลา</th><th class="nm">หมายเหตุ</th></tr></thead><tbody>';
+    var cards = '';
     groups.forEach(function (g) {
       var rows = g.sites.filter(keep); if (!rows.length) return;
       var t = sumReports(g.sites, st.reports);
+      cards += mobileGroup(g, rows, t);
       h += '<tr class="staff"><td colspan="11">สตาฟ ' + esc(g.name) + ' · ' + g.sites.length + ' ไซด์ · ส่งรายงานแล้ว ' + t.sent + '/' + t.sites + '</td></tr>';
       rows.forEach(function (c) {
         var r = st.reports[c], p = st.photos[c];
@@ -210,8 +235,30 @@
     });
     var notes = allCodes.filter(function (c) { return st.reports[c] && st.reports[c].note; }).length;
     h += '<tr class="sum"><td class="nm">รวม' + (st.staff ? ' ' + esc(st.staff) : 'ทุกไซด์') + '</td><td>' + T.sent + '/' + T.sites + '</td>' + cells(T, '<span style="color:#fff">มีหมายเหตุ ' + notes + ' ไซด์</span>') + '</tr>';
-    h += '</tbody></table></div><div class="ds-note">แถวสีม่วงอ่อน = รวมของสตาฟแต่ละคน · แถวสีเข้มล่างสุด = รวมทุกไซด์ · ไซด์ที่ยังไม่ส่ง ระบบบอกจำนวนรูปที่พนักงานส่งเข้ามาแล้วให้ดูก่อน</div>';
+    h += '</tbody></table></div>';
+    h += '<div class="ds-cards">' + cards + '<div class="ds-mtotal"><b>รวม' + (st.staff ? ' ' + esc(st.staff) : 'ทุกไซด์') + ' · ส่ง ' + T.sent + '/' + T.sites + '</b>' + mobileNums(T) + '</div></div>';
+    h += '<div class="ds-note">แถวสีม่วงอ่อน = รวมของสตาฟแต่ละคน · แถวสีเข้มล่างสุด = รวมทุกไซด์ · ไซด์ที่ยังไม่ส่ง ระบบบอกจำนวนรูปที่พนักงานส่งเข้ามาแล้วให้ดูก่อน</div>';
     return h;
+  }
+
+  // phone layout: one card per site instead of the wide table
+  function mobileNums(t) {
+    var left = t.left != null ? t.left : Math.max(0, n(t.total_jobs) - n(t.done_jobs));
+    return '<div class="ds-mnums"><span>งาน<b>' + num(t.total_jobs) + '</b></span><span>ทำได้<b>' + num(t.done_jobs) + '</b></span><span>คงเหลือ<b>' + num(left) + '</b></span>' +
+      '<span class="y">เหลือง<b>' + num(t.yellow_jobs) + '</b></span><span class="r">แดง<b>' + num(t.red_jobs) + '</b></span><span>คนวิ่ง<b>' + num(t.workers) + '</b></span></div>' +
+      (n(t.sick) || n(t.leave) ? '<div class="ds-mleave">ป่วย ' + num(t.sick) + ' · ลา ' + num(t.leave) + ' คน</div>' : '');
+  }
+  function mobileGroup(g, rows, t) {
+    var h = '<div class="ds-mstaff">สตาฟ ' + esc(g.name) + '<span>ส่ง ' + t.sent + '/' + t.sites + '</span></div>';
+    rows.forEach(function (c) {
+      var r = st.reports[c], p = st.photos[c];
+      h += '<button type="button" class="ds-mcard' + (r ? '' : ' miss') + '" data-ds="open" data-k="' + esc(c) + '">' +
+        '<div class="ds-mhead"><b>' + esc(siteName(c)) + '</b>' + (r ? '<span class="ds-pill ok">ส่งแล้ว ' + esc(bkkTime(r.updated_at)) + '</span>' : '<span class="ds-pill no">ยังไม่ส่ง · กดเพื่อกรอก</span>') + '</div>' +
+        (r ? mobileNums(r) + (r.note ? '<div class="ds-mnote">⚠ ' + esc(r.note) + '</div>' : '')
+          : '<div class="ds-mnote">' + (p ? 'ระบบเห็นรูปเข้ามาแล้ว ' + num(p.cas) + ' CA จาก ' + p.people + ' คน' : 'ยังไม่มีข้อมูลวันนี้') + '</div>') +
+        '</button>';
+    });
+    return h + '<div class="ds-msub"><b>รวม ' + esc(g.name) + '</b>' + mobileNums(t) + '</div>';
   }
 
   function field(id, no, label, hint, cls) {
@@ -240,7 +287,7 @@
       field('sick', 6, 'ป่วย (คน)', '') + field('leave', 6, 'ลา (คน)', '') +
       '<div class="ds-f ds-wide"><label for="ds_note"><em>7</em>หมายเหตุ / ปัญหาที่ทำให้งานล่าช้า</label><textarea id="ds_note" data-f="note" maxlength="1000" placeholder="เช่น ฝนตกหนักช่วงบ่าย ออกงานไม่ได้ 2 ชม."></textarea>' +
       '<div class="ds-tags">' + NOTE_TAGS.map(function (t) { return '<button type="button" data-ds="tag">' + esc(t) + '</button>'; }).join('') + '</div></div></div>' +
-      '<div class="ds-bar" style="margin:14px 0 0">' +
+      '<div class="ds-bar ds-actions" style="margin:14px 0 0">' +
       (ro ? '<button type="button" class="ds-btn pri" data-ds="edit">✏️ แก้ไข</button>'
         : '<button type="submit" class="ds-btn pri"' + (st.saving ? ' disabled' : '') + '>' + (st.saving ? 'กำลังบันทึก…' : r ? '💾 บันทึกการแก้ไข' : '💾 บันทึกรายงาน') + '</button>' + (r ? '<button type="button" class="ds-btn" data-ds="cancel">ยกเลิก</button>' : '')) +
       '<span style="color:#7b6a93;font-size:13px">' + (r ? 'บันทึกล่าสุด ' + esc(bkkTime(r.updated_at)) + ' น. โดย ' + esc(r.updated_by || '-') : 'ยังไม่ได้บันทึกของวันนี้') + '</span></div></form>';

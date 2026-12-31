@@ -24,6 +24,8 @@
   var MENU = [
     ['navHome', 'field', 'หน้าหลัก', 'ภาพรวมและเมนูทั้งหมด', 'home'],
     ['navQc', 'field', 'ตรวจสอบงาน', 'ตรวจรูปภาพทีละ Batch', 'qc'],
+    // staff + admin only (js/daily-summary.js hides its nav item for everyone else)
+    ['navDailySummary', 'field', 'สรุปงานรายวัน', 'สตาฟกรอกรายงานประจำวันรายไซด์', 'qc'],
     ['navSearch', 'field', 'ค้นหาข้อมูล', 'รูปและข้อมูลลูกค้าจากเลข CA', 'search'],
     ['navLocation', 'field', 'ค้นหาพิกัดตำแหน่ง', 'เทียบพิกัดงานกับพิกัดมิเตอร์', 'pin'],
     ['navMeterNew', 'field', 'ค้นหามิเตอร์ใหม่', 'ลูกค้าที่ไม่มีพิกัดรูปงาน: บ้านข้างเคียง + ที่อยู่', 'pin'],
