@@ -15,12 +15,12 @@ Deno.serve((req: Request) => {
     return new Response(JSON.stringify({ error: "METHOD_NOT_ALLOWED" }), { status: 405, headers });
   }
   return new Response(JSON.stringify({
-    version_code: 62401,
-    version_name: "6.22.1",
+    version_code: 62402,
+    version_name: "6.22.2",
     title: "มีแอป Divergent เวอร์ชันใหม่",
-    message: "เวอร์ชัน 6.22.1 มีไซด์งานใหม่ปี 2570 ครบ 31 ไซด์ กรุณาอัปเดตแอป (ส่งงานที่ค้างให้หมดก่อนอัปเดต)",
-    download_url: "https://github.com/iranus95-eng/divergent-image-qc/releases/download/v6.22.1-test-9/app-release.apk",
+    message: "เวอร์ชัน 6.22.2 มีไซด์งานใหม่ปี 2570 ครบ 31 ไซด์ กรุณาอัปเดตแอป (ส่งงานที่ค้างให้หมดก่อนอัปเดต)",
+    download_url: "https://github.com/iranus95-eng/divergent-image-qc/releases/download/v6.22.2-test-12/app-release.apk",
     force_update: false,
-    published_at: "2026-12-31T00:50:00Z"
+    published_at: "2026-12-31T01:05:00Z"
   }), { status: 200, headers });
 });
