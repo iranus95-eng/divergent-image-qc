@@ -135,30 +135,84 @@ data class WorkSite(
     val name: String
 )
 
-val WORK_SITES = listOf(
-    WorkSite("UDON", "การไฟฟ้าส่วนภูมิภาคสาขาอุดรธานี"),
+// Built-in list: the 31 sites won for 2570 (same codes as the website's ตรวจสอบงาน menu).
+// Used until the server list (rpc app_work_sites, table public.sites) has loaded once.
+val DEFAULT_WORK_SITES = listOf(
     WorkSite("PHUWIANG", "การไฟฟ้าส่วนภูมิภาคอำเภอภูเวียง"),
     WorkSite("KRANUAN", "การไฟฟ้าส่วนภูมิภาคสาขากระนวน"),
-    WorkSite("KOSUM", "การไฟฟ้าส่วนภูมิภาคอำเภอโกสุมพิสัย"),
     WorkSite("NONGSONGHONG", "การไฟฟ้าส่วนภูมิภาคสาขาหนองสองห้อง"),
     WorkSite("BANFANG", "การไฟฟ้าส่วนภูมิภาคอำเภอบ้านฝาง"),
-    WorkSite("PHUKHIAO", "การไฟฟ้าส่วนภูมิภาคสาขาภูเขียว"),
     WorkSite("MANCHAKHIRI", "การไฟฟ้าส่วนภูมิภาคสาขามัญจาคีรี"),
-    WorkSite("CHATTURAT", "การไฟฟ้าส่วนภูมิภาคสาขาจัตุรัส"),
     WorkSite("CHAIYAPHUM", "การไฟฟ้าส่วนภูมิภาคจังหวัดชัยภูมิ"),
-    WorkSite("KAENGKHRO", "การไฟฟ้าส่วนภูมิภาคสาขาแก้งคร้อ"),
-    WorkSite("NONGKI", "การไฟฟ้าส่วนภูมิภาคสาขาหนองกี่"),
     WorkSite("PRAKHONCHAI", "การไฟฟ้าส่วนภูมิภาคสาขาประโคนชัย"),
-    WorkSite("KORAT2", "การไฟฟ้าส่วนภูมิภาคสาขาเมืองนครราชสีมา2 (หัวทะเล)"),
     WorkSite("PHUTTHAISONG", "การไฟฟ้าส่วนภูมิภาคสาขาพุทไธสง"),
-    WorkSite("CHUMPHUANG", "การไฟฟ้าส่วนภูมิภาคสาขาชุมพวง"),
     WorkSite("SUNGNOEN", "การไฟฟ้าส่วนภูมิภาคสาขาสูงเนิน"),
-    WorkSite("NONTHAI", "การไฟฟ้าส่วนภูมิภาคสาขาโนนไทย"),
-    WorkSite("KANTHARALAK", "การไฟฟ้าส่วนภูมิภาคสาขากันทรลักษ์"),
-    WorkSite("PRATHAI", "การไฟฟ้าส่วนภูมิภาคอำเภอประทาย"),
     WorkSite("BUAYAI", "การไฟฟ้าส่วนภูมิภาคอำเภอบัวใหญ่"),
-    WorkSite("NONGBUNMAK", "การไฟฟ้าส่วนภูมิภาคอำเภอหนองบุญมาก")
+    WorkSite("NONGBUNMAK", "การไฟฟ้าส่วนภูมิภาคอำเภอหนองบุญมาก"),
+    WorkSite("PHON", "การไฟฟ้าส่วนภูมิภาคสาขาพล"),
+    WorkSite("CHUMPHAE", "การไฟฟ้าส่วนภูมิภาคสาขาชุมแพ"),
+    WorkSite("KHONKAEN", "การไฟฟ้าส่วนภูมิภาคจังหวัดขอนแก่น"),
+    WorkSite("NONGRUEA", "การไฟฟ้าส่วนภูมิภาคสาขาหนองเรือ"),
+    WorkSite("BANPHAI", "การไฟฟ้าส่วนภูมิภาคสาขาบ้านไผ่"),
+    WorkSite("YASOTHON", "การไฟฟ้าส่วนภูมิภาคจังหวัดยโสธร"),
+    WorkSite("AMNATCHAROEN", "การไฟฟ้าส่วนภูมิภาคจังหวัดอำนาจเจริญ"),
+    WorkSite("PAKTHONGCHAI", "การไฟฟ้าส่วนภูมิภาคสาขาปักธงชัย"),
+    WorkSite("PHIMAI", "การไฟฟ้าส่วนภูมิภาคสาขาพิมาย"),
+    WorkSite("CHOKCHAI", "การไฟฟ้าส่วนภูมิภาคสาขาโชคชัย"),
+    WorkSite("PAKCHONG", "การไฟฟ้าส่วนภูมิภาคสาขาปากช่อง"),
+    WorkSite("CHAKKARAT", "การไฟฟ้าส่วนภูมิภาคสาขาจักราช"),
+    WorkSite("KHONBURI", "การไฟฟ้าส่วนภูมิภาคสาขาครบุรี"),
+    WorkSite("KORAT3", "การไฟฟ้าส่วนภูมิภาคสาขาเมืองนครราชสีมา 3"),
+    WorkSite("NANGRONG", "การไฟฟ้าส่วนภูมิภาคสาขานางรอง"),
+    WorkSite("SATUEK", "การไฟฟ้าส่วนภูมิภาคสาขาสตึก"),
+    WorkSite("BANKRUAT", "การไฟฟ้าส่วนภูมิภาคสาขาบ้านกรวด"),
+    WorkSite("LAHANSAI", "การไฟฟ้าส่วนภูมิภาคสาขาละหานทราย"),
+    WorkSite("SANGKHA", "การไฟฟ้าส่วนภูมิภาคสาขาสังขะ"),
+    WorkSite("THATUM", "การไฟฟ้าส่วนภูมิภาคสาขาท่าตูม")
 )
+
+// The site list the screens read. Compose state, so the dropdown redraws when the
+// server list arrives. Replaced by the server list (and the last one cached on the phone).
+var WORK_SITES by mutableStateOf(DEFAULT_WORK_SITES)
+
+private const val WORK_SITES_PREFS = "work_sites_cache"
+private const val WORK_SITES_KEY = "sites_json"
+
+private fun parseWorkSites(body: String): List<WorkSite> {
+    val array = JSONArray(body)
+    val out = ArrayList<WorkSite>()
+    val seen = HashSet<String>()
+    for (i in 0 until array.length()) {
+        val row = array.optJSONObject(i) ?: continue
+        val code = row.optString("site_code").trim()
+        val name = row.optString("site_name").trim()
+        if (code.isEmpty() || !seen.add(code)) continue
+        out.add(WorkSite(code, name.ifEmpty { code }))
+    }
+    return out
+}
+
+// Phone cache first (works offline), then the server. Any failure keeps the list we have.
+suspend fun refreshWorkSites(context: Context) {
+    val prefs = context.getSharedPreferences(WORK_SITES_PREFS, Context.MODE_PRIVATE)
+    val cached = try {
+        parseWorkSites(prefs.getString(WORK_SITES_KEY, null) ?: "[]")
+    } catch (_: Exception) { emptyList() }
+    if (cached.isNotEmpty()) WORK_SITES = cached
+
+    val fromServer = withContext(Dispatchers.IO) {
+        try {
+            val result = postJson("${SUPABASE_URL}/rest/v1/rpc/app_work_sites", "{}")
+            if (result.code !in 200..299) return@withContext null
+            val list = parseWorkSites(result.body)
+            if (list.isEmpty()) null else Pair(list, result.body)
+        } catch (_: Exception) { null }
+    }
+    if (fromServer != null) {
+        WORK_SITES = fromServer.first
+        prefs.edit().putString(WORK_SITES_KEY, fromServer.second).apply()
+    }
+}
 
 
 data class SavedBatch(
@@ -2402,6 +2456,10 @@ fun ImageScannerApp(
 
     val activity =
         LocalContext.current as MainActivity
+
+    LaunchedEffect(Unit) {
+        refreshWorkSites(activity)
+    }
 
     var permissionGranted by remember {
         mutableStateOf(false)
