@@ -98,6 +98,7 @@
       '#dailySummaryWorkspace{color:#2e1a4d}',
       '#dailySummaryWorkspace .ds-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 14px}',
       '#dailySummaryWorkspace .ds-bar input,#dailySummaryWorkspace .ds-bar select{font-weight:600;font-size:15px;padding:8px 10px;border:1px solid #d8c9ee;border-radius:10px;background:#fff;color:#2e1a4d;min-height:42px;width:auto!important;flex:0 0 auto}',
+      '#dailySummaryWorkspace .ds-bar>input,#dailySummaryWorkspace .ds-bar>select,#dailySummaryWorkspace .ds-bar>button{margin:0!important;box-sizing:border-box!important;height:42px!important;min-height:42px!important;padding-top:0!important;padding-bottom:0!important;line-height:normal!important;vertical-align:middle;align-self:center}',
       '#dailySummaryWorkspace .ds-btn{font-weight:700;border:1px solid #d8c9ee;background:#fff;color:#5b2ea6;border-radius:10px;padding:8px 13px;cursor:pointer;min-height:42px}',
       '#dailySummaryWorkspace .ds-btn.pri{background:linear-gradient(135deg,#6531b4,#8952d4);border:0;color:#fff}',
       '#dailySummaryWorkspace .ds-btn:disabled{opacity:.5;cursor:default}',
@@ -156,7 +157,7 @@
       '#dailySummaryWorkspace .ds-f input{font-size:22px;min-height:52px;padding:8px 12px}#dailySummaryWorkspace .ds-f textarea{font-size:16px}',
       '.ds-f label{font-size:13px}.ds-tags button{padding:8px 12px;font-size:14px}',
       '.ds-actions{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:5;background:#fff;margin:14px -13px -13px!important;padding:10px 13px;border-top:1px solid #eadff8;border-radius:0 0 16px 16px;box-shadow:0 -6px 16px rgba(53,26,85,.08)}',
-      '.ds-actions .ds-btn{flex:1 1 auto!important;min-height:50px;font-size:16px}.ds-actions span{width:100%;text-align:center}',
+      '.ds-actions .ds-btn{flex:1 1 auto!important;height:50px!important;min-height:50px!important;font-size:16px}.ds-actions span{width:100%;text-align:center}',
       '.ds-big{font-size:34px}',
       '}',
       '.ds-t td{vertical-align:middle}'
