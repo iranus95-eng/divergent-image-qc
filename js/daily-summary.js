@@ -228,6 +228,10 @@
       '#dailySummaryWorkspace .ds-f.paid input{background:#e7f6ec!important;color:#1d7a3f;border-color:#9fd3b0!important}',
       '.ds-eq{background:#f7f3fc;border-radius:10px;padding:9px 12px;font-size:14px;margin-top:10px}.ds-ok{color:#1d7a3f}.ds-bad{color:#b3261e;font-weight:700}',
       '.ds-lots td.nm:last-child{white-space:normal;min-width:150px}.ds-lots .ds-t th,.ds-lots .ds-t td{padding:6px 8px}.ds-lots{margin-top:10px;overflow-x:auto}.ds-lots .ds-t{border:1px solid #eadff8;border-radius:12px}.ds-lots .hint{font-size:12px;color:#7b6a93;margin-top:4px}',
+      '.ds-t tr.lv-y td{background:#fff8dc!important}.ds-t tr.lv-y td:first-child{box-shadow:inset 5px 0 0 #e0a800}',
+      '.ds-t tr.lv-r td{background:#fdecea!important}.ds-t tr.lv-r td:first-child{box-shadow:inset 5px 0 0 #d93025}',
+      '.ds-t tr.site.lv-r:hover td{background:#fbdcd8!important}.ds-t tr.site.lv-y:hover td{background:#fff1c2!important}.ds-t tr.miss.lv-r td,.ds-t tr.miss.lv-y td{color:#6f5f88}',
+      'html body #dailySummaryWorkspace button.ds-mcard.lv-y[data-ds]{background:#fff8dc!important;border-color:#f0c64a!important;border-left:6px solid #e0a800!important}html body #dailySummaryWorkspace button.ds-mcard.lv-r[data-ds]{background:#fdecea!important;border-color:#ef9a94!important;border-left:6px solid #d93025!important}',
       '.ds-paid{color:#1d7a3f}.ds-t th small{font-weight:400;color:#8a7aa3}',
       '@media(max-width:1250px){.ds-flow{grid-template-columns:repeat(2,minmax(0,1fr))}.ds-flow>i{display:none}}'
     ].join('\n');
@@ -261,6 +265,8 @@
       '<td>' + num(t.normal) + '</td><td>' + pill(t.yellow, 'y') + '</td><td>' + pill(t.red, 'r') + '</td><td>' + pill(t.soon, 'r') + '</td>' +
       '<td>' + num(t.workers) + '</td><td>' + people(t) + '</td><td class="note">' + (extra || '') + '</td>';
   }
+  // whole row coloured when the site has jobs past the contract limits: แดง wins over เหลือง
+  function level(t) { return n(t.red) ? ' lv-r' : n(t.yellow) ? ' lv-y' : ''; }
   function computeRows() {
     var rows = {};
     STAFF_GROUPS.forEach(function (g) { g.sites.forEach(function (c) { rows[c] = siteRow(st.hist[c], st.date, ruleOf(c)); }); });
@@ -305,7 +311,7 @@
         var r = rows[c], p = st.photos[c];
         var status = r.sent ? '<span class="ds-pill ok">ส่งแล้ว ' + esc(bkkTime(r.r.updated_at)) + '</span>'
           : '<span class="ds-pill no" title="' + esc(p ? 'ระบบเห็นรูปเข้ามาแล้ว ' + num(p.cas) + ' CA จาก ' + p.people + ' คน' : 'ยังไม่มีรูปวันนี้') + '">ยังไม่ส่ง' + (p ? ' · รูป ' + num(p.cas) : '') + '</span>';
-        h += '<tr class="site' + (r.sent ? '' : ' miss') + '" data-ds="open" data-k="' + esc(c) + '"><td class="nm"><b>' + esc(siteName(c)) + '</b></td><td>' + status + '</td>' + cells(r, esc(r.note)) + '</tr>';
+        h += '<tr class="site' + (r.sent ? '' : ' miss') + level(r) + '" data-ds="open" data-k="' + esc(c) + '"><td class="nm"><b>' + esc(siteName(c)) + '</b></td><td>' + status + '</td>' + cells(r, esc(r.note)) + '</tr>';
       });
       h += '<tr class="sub"><td class="nm">รวม ' + esc(g.name) + '</td><td>' + t.sent + '/' + t.sites + '</td>' + cells(t) + '</tr>';
     });
@@ -329,7 +335,7 @@
     var h = '<div class="ds-mstaff">สตาฟ ' + esc(g.name) + '<span>ส่ง ' + t.sent + '/' + t.sites + '</span></div>';
     list.forEach(function (c) {
       var r = rows[c], p = st.photos[c];
-      h += '<button type="button" class="ds-mcard' + (r.sent ? '' : ' miss') + '" data-ds="open" data-k="' + esc(c) + '">' +
+      h += '<button type="button" class="ds-mcard' + (r.sent ? '' : ' miss') + level(r) + '" data-ds="open" data-k="' + esc(c) + '">' +
         '<div class="ds-mhead"><b>' + esc(siteName(c)) + '</b>' + (r.sent ? '<span class="ds-pill ok">ส่งแล้ว ' + esc(bkkTime(r.r.updated_at)) + '</span>' : '<span class="ds-pill no">ยังไม่ส่ง · กดเพื่อกรอก</span>') + '</div>' +
         mobileNums(r) + (r.note ? '<div class="ds-mnote">⚠ ' + esc(r.note) + '</div>' : '') +
         (!r.sent && p ? '<div class="ds-mnote">ระบบเห็นรูปเข้ามาแล้ว ' + num(p.cas) + ' CA จาก ' + p.people + ' คน</div>' : '') +
@@ -424,7 +430,7 @@
         shown.map(function (l) {
           var g = ageOf(l.d, st.date), b = bucket(g, rule), redDay = addDays(l.d, rule.redFrom - 1), yDay = addDays(l.d, rule.yellowFrom - 1);
           var s = l.q === 0 ? '<span class="ds-ok">ปิดครบแล้ว ✓</span>' : b === 'r' ? '<span class="ds-pill r">แดง · เกินกำหนด</span>' : b === 'y' ? '<span class="ds-pill y">เหลือง</span> แดง ' + thDate(redDay) + (g === rule.redFrom - 1 ? ' <b class="ds-bad">(พรุ่งนี้)</b>' : '') : 'ปกติ · เหลือง ' + thDate(yDay);
-          return '<tr><td class="nm">' + thDate(l.d) + (l.isNew ? ' (วันนี้)' : '') + (l.extra ? ' (ไม่สมดุล)' : '') + '</td><td>' + (l.isNew || l.extra ? '-' : num(l.before)) + '</td><td>' + (l.cut ? '−' + num(l.cut) : '0') + '</td><td><b>' + num(l.q) + '</b></td><td>' + g + ' วัน</td><td class="nm">' + s + '</td></tr>';
+          return '<tr class="' + (l.q > 0 ? (b === 'r' ? 'lv-r' : b === 'y' ? 'lv-y' : '') : '') + '"><td class="nm">' + thDate(l.d) + (l.isNew ? ' (วันนี้)' : '') + (l.extra ? ' (ไม่สมดุล)' : '') + '</td><td>' + (l.isNew || l.extra ? '-' : num(l.before)) + '</td><td>' + (l.cut ? '−' + num(l.cut) : '0') + '</td><td><b>' + num(l.q) + '</b></td><td>' + g + ' วัน</td><td class="nm">' + s + '</td></tr>';
         }).join('') + '</tbody></table><div class="hint">* อายุงานเป็นค่าประมาณ ระบบถือว่างานเก่าถูกทำหรือจ่ายก่อน</div>' : '';
     }
     var v = function (k) { return num((box(k) || {}).value); };
