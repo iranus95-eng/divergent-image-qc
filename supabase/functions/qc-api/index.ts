@@ -209,6 +209,13 @@ Deno.serve(async(req:Request)=>{
       const sites=[...seen.values()].sort((a,b)=>a.site_name.localeCompare(b.site_name,"th"));
       return json({sites});
     }
+    if(action==="site-logins"){
+      // Credentials for the sites' own systems; QC users only (requireQc above). Never cached.
+      const {data,error}=await supabase.from("qc_site_logins").select("site_code,office_name,login_username,login_password,sort_order").eq("is_active",true).order("site_code").order("sort_order");
+      if(error)throw error;
+      const logins=(data||[]).map((r:any)=>({site_code:r.site_code,office_name:r.office_name||null,login_username:r.login_username,login_password:r.login_password}));
+      return new Response(JSON.stringify({logins}),{status:200,headers:{...corsHeaders,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
+    }
     if(action==="batches"){
       const siteCode=safeSegment(body?.siteCode,"siteCode");
       const {data,error}=await supabase.from("image_batches").select("batch_id,site_code,site_name,raw_date,image_count,ca_count,status,created_at").eq("site_code",siteCode).order("created_at",{ascending:false});if(error)throw error;return json({batches:data||[]});
