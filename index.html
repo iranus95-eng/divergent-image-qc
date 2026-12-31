@@ -990,6 +990,10 @@
   .qc-site-card .qc-site-name{font-size:14px;font-weight:700;line-height:1.3}.qc-site-card .qc-site-type{font-size:11.5px;color:#756b89;line-height:1.3}
   .qc-site-card.active{border-color:#6d3fc8!important;background:#6d3fc8!important;box-shadow:0 6px 16px rgba(109,63,200,.28)!important}.qc-site-card.active .qc-site-name{color:#fff}.qc-site-card.active .qc-site-type{color:#e9defb}.qc-site-card .qc-site-wait{color:#b7791f;font-weight:700}.qc-site-card.active .qc-site-wait{color:#ffe9b3}
   .qc-site-card:disabled{opacity:.5;cursor:not-allowed}
+  .qc-site-card .qc-site-logins{display:flex;flex-direction:column;gap:4px;width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed #e5ddf3;font-size:11.5px;line-height:1.35;color:#4a3f60;user-select:text;-webkit-user-select:text}
+  .qc-site-card .qc-site-login{display:flex;flex-direction:column}.qc-site-card .qc-site-login b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px;font-weight:700;color:#21173a;overflow-wrap:anywhere}
+  .qc-site-card .qc-login-office{font-weight:700;color:#6d3fc8}
+  .qc-site-card.active .qc-site-logins{border-top-color:rgba(255,255,255,.35);color:#e9defb}.qc-site-card.active .qc-site-login b,.qc-site-card.active .qc-login-office{color:#fff}
   .qc-site-picker-head .qc-site-chosen{margin-right:auto}.qc-site-toggle{height:auto!important;width:auto!important;margin:0!important;padding:6px 14px;font-size:13px;border-radius:999px;border:1px solid #cdbbef!important;background:#fff!important;color:#5b2bb5;box-shadow:none!important}
   .qc-site-picker.collapsed .qc-site-grid{display:none}
   #statusBox{margin-top:14px;}
@@ -4249,6 +4253,31 @@ body.home-grid5-mode .main-shell .container{max-width:1540px!important;padding-l
       return (today < iso ? "รอเริ่มงาน " : "เริ่มงาน ") + text;
     }
 
+    // Logins QC uses to enter each site (table qc_site_logins, read through qc-api "site-logins"; only QC users get them).
+    // Kept in memory only, never in localStorage.
+    var qcSiteLogins = {};
+    function qcSiteLoginsHtml(code) {
+      const rows = qcSiteLogins[code];
+      if (!rows || !rows.length) return "";
+      return '<span class="qc-site-logins">' + rows.map((r, i) => {
+        const tag = r.office_name || (rows.length > 1 ? "ชุดที่ " + (i + 1) : "");
+        return '<span class="qc-site-login">' + (tag ? '<span class="qc-login-office">' + escapeHtml(tag) + '</span>' : '') +
+        '<span>user: <b>' + escapeHtml(r.login_username) + '</b></span><span>รหัส: <b>' + escapeHtml(r.login_password) + '</b></span></span>';
+      }).join("") + '</span>';
+    }
+    async function loadQcSiteLogins() {
+      try {
+        const data = await qcApi("site-logins");
+        const map = {};
+        for (const r of (data && data.logins) || []) (map[r.site_code] = map[r.site_code] || []).push(r);
+        qcSiteLogins = map;
+      } catch (e) {
+        console.warn("site-logins", e && e.message);
+        qcSiteLogins = {};
+      }
+      renderQcSiteGrid();
+    }
+
     function renderQcSiteGrid() {
       if (typeof QC_SITE_PROVINCES === "undefined" || !QC_SITE_PROVINCES) return;
       const host = document.getElementById("qcSiteGrid");
@@ -4271,7 +4300,7 @@ body.home-grid5-mode .main-shell .container{max-width:1540px!important;padding-l
           return '<button type="button" class="qc-site-card' + (active ? " active" : "") + '" data-site="' + escapeHtml(code) +
             '" title="' + escapeHtml(opt.text) + '" aria-pressed="' + active + '"' + (disabled ? " disabled" : "") +
             ' onclick="chooseQcSite(this.dataset.site)"><span class="qc-site-name">' + escapeHtml(label.name) +
-            '</span><span class="qc-site-type">' + escapeHtml(label.type) + (opt.dataset.qcStart ? ' · <b class="qc-site-wait">' + qcSiteStartLabel(opt.dataset.qcStart) + '</b>' : '') + '</span></button>';
+            '</span><span class="qc-site-type">' + escapeHtml(label.type) + (opt.dataset.qcStart ? ' · <b class="qc-site-wait">' + qcSiteStartLabel(opt.dataset.qcStart) + '</b>' : '') + '</span>' + qcSiteLoginsHtml(code) + '</button>';
         }).join("") + '</div></section>'
       ).join("");
       const chosen = document.getElementById("qcSiteChosen");
@@ -4312,8 +4341,11 @@ body.home-grid5-mode .main-shell .container{max-width:1540px!important;padding-l
     function setQcEnabled(enabled) {
       document.getElementById("siteSelect").disabled = !enabled;
       document.getElementById("loadButton").disabled = !enabled;
+      const wasAllowed = window.qcAccessAllowed === true;
       window.qcAccessAllowed = !!enabled;
+      if (!enabled) qcSiteLogins = {};
       renderQcSiteGrid();
+      if (enabled && !wasAllowed) loadQcSiteLogins();
     }
 
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", renderQcSiteGrid);
