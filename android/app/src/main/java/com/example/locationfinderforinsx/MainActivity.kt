@@ -3078,11 +3078,14 @@ fun HomeScreen(
                         )
                     }
 
+                    // 31 sites are taller than the screen: cap the height so the menu scrolls inside the screen
+                    // (uncapped, the last site (ท่าตูม) ended up under the phone's navigation bar and could not be picked)
                     DropdownMenu(
                         expanded = showSiteMenu,
                         onDismissRequest = {
                             showSiteMenu = false
-                        }
+                        },
+                        modifier = Modifier.heightIn(max = 380.dp)
                     ) {
                         WORK_SITES.forEach { site ->
                             DropdownMenuItem(
